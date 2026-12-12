@@ -230,9 +230,15 @@ namespace Wuyuan.Logic
             void Leaf()
             {
                 LevelCheck chk = E.CheckLevel(L, Atoms, Vis, Shown);
-                bool ok = (chk.Unsaid.Count == 0 || !E.Rules.RequireAllMentioned)
+                /* 只露出一部分证词时（量难度用），"人"可以还没放、也可以还没被提到 */
+                bool lenient = !Shown.All(x => x);
+                IEnumerable<Pos> unsaid = lenient && E.Rules.RequireOneHuman
+                    ? chk.Unsaid.Where(k => Atoms[k] != Kinds.Human)
+                    : (IEnumerable<Pos>)chk.Unsaid;
+                bool humanOk = !E.Rules.RequireOneHuman || (lenient ? chk.Humans <= 1 : chk.Humans == 1);
+                bool ok = (!unsaid.Any() || !E.Rules.RequireAllMentioned)
                     && ((chk.R1 && chk.R2) || !E.Rules.GardenRules)
-                    && (!E.Rules.RequireOneHuman || chk.Humans == 1);
+                    && humanOk;
                 if (ok)
                     for (int i = 0; i < chk.Segs.Count; i++)
                         if (Shown[i] && chk.Segs[i].Result != EvalResult.Ok) { ok = false; break; }

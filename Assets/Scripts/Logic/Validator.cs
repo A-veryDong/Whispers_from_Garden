@@ -27,6 +27,8 @@ namespace Wuyuan.Logic
         public bool LocalCapped;
         /// <summary>每人露出 1、2、3… 段时本关还剩几种摆法</summary>
         public string Curve = "";
+        /// <summary>空转的证词（Full 模式才有）：露出时一定已经成立，没有提供新信息。只记录，不算问题。</summary>
+        public List<string> Idle = new List<string>();
         public List<string> Combos = new List<string>();
         public List<string> Problems = new List<string>();
     }
@@ -145,6 +147,8 @@ namespace Wuyuan.Logic
                         "标准解下第 " + (i + 1) + " 段（" + L.Segs[i].Who + "）不成立：" + string.Join("；", chk.Segs[i].Entries.Where(x => !x.Ok).Select(x => x.Text + " " + x.Why)));
                 check(chk.Unsaid.Count == 0 || !E.Rules.RequireAllMentioned, "标准解有没人提到的东西：" + string.Join(" ", chk.Unsaid));
                 check((chk.R1 && chk.R2) || !E.Rules.GardenRules, "标准解违反园记");
+                if (E.Rules.RequireOneHuman) check(chk.Humans == 1, "标准解里\"人\"的个数是 " + chk.Humans + "，应为 1");
+                check(chk.Done, "标准解没有让本关点亮");
                 List<Group> combos = chk.Groups.Where(g => g.Combo != null).ToList();
                 cur.Combos = combos.Select(g => ComboLibrary.ById[g.Combo].Name).ToList();
                 log("  标准解组合：" + string.Join("、", cur.Combos));
@@ -222,6 +226,38 @@ namespace Wuyuan.Logic
                     }
                     cur.Curve = string.Join(" → ", curve);
                     log("  难度：每人露出 1、2、3… 段时剩 " + cur.Curve + " 种");
+
+                    /* 空转检查：每人第 r 段露出时，前 r 轮的证词都已露出；
+                       如果此时本关所有摆法都已让这段成立，它一露出就直接通过，没有提供新信息。
+                       只记录、不算问题（和 HTML 一致）。*/
+                    var idle = new List<string>();
+                    List<Group> unusedGroups = null;
+                    for (int i = 0; i < L.Segs.Count; i++)
+                    {
+                        int r = L.SegsOf(L.Segs[i].Who).IndexOf(i);
+                        if (r == 0) continue;
+                        var shownR = new bool[L.Segs.Count];
+                        for (int j = 0; j < shownR.Length; j++) shownR[j] = L.SegsOf(L.Segs[j].Who).IndexOf(j) < r;
+                        SolveResult res = solver.SolveLevel(L, std, av, shownR, 60, 60000);
+                        if (res.Cut || res.Sols.Count >= 60 || res.Sols.Count == 0) continue;
+                        bool always = true;
+                        foreach (var sol in res.Sols)
+                        {
+                            var at = new Dictionary<Pos, string>(std);
+                            foreach (var kv in sol) at[kv.Key] = kv.Value;
+                            unusedGroups = E.Groups(L.Part, at, L.Known);
+                            if (E.EvalSegment(L.Segs[i], at, vis, unusedGroups).Result != EvalResult.Ok) { always = false; break; }
+                        }
+                        if (always)
+                        {
+                            Segment s = L.Segs[i];
+                            string label = s.Short ?? s.RName ?? s.AName;
+                            idle.Add("第 " + (i + 1) + " 段（" + s.Who + " 第 " + (r + 1) + " 段 · " + label + "）露出时一定已经成立");
+                        }
+                    }
+                    cur.Idle = idle;
+                    if (idle.Count == 0) log("  空转：无");
+                    else foreach (string t in idle) log("  空转：" + t);
                 }
 
                 foreach (var kv in need) used[kv.Key] = (used.ContainsKey(kv.Key) ? used[kv.Key] : 0) + kv.Value;
