@@ -111,8 +111,7 @@ namespace Wuyuan.Game
         Level Lv(int i) { return app.Pack.Levels[i]; }
 
         // 顶栏
-        readonly Image[] navLock = new Image[5];     // 盖在未解锁地图图标上的暗层
-        readonly Image[] navCur = new Image[5];      // 当前所看地图图标后面的金色底
+        readonly Image[] navLock = new Image[5];     // 5 个地图图标本身，未解锁的调暗
         Image btnAllImg, btnCurImg;
 
         // 地图
@@ -375,7 +374,6 @@ namespace Wuyuan.Game
             };
             for (int i = 0; i < 5; i++)
             {
-                UIKit.Label(menu, "Text_" + mNames[i], mNames[i], mCx[i] - 45f, 64f, 90f, 22, 15, UIKit.C(0xC9CCF2), TextAnchor.UpperCenter, false);
                 HitZone(menu, "Btn_" + mNames[i], mCx[i] - 40f, 0f, 80f, 86f, mAct[i]);
             }
 
@@ -386,19 +384,14 @@ namespace Wuyuan.Game
             RectTransform nav = UIKit.Rect(root, "Panel_LevelNavigation", 1302, 32, 557, 93);
             float[] nx = { 0f, 115f, 240f, 360f, 480f };
             float[] nw = { 74f, 77f, 74f, 72f, 77f };
-            for (int i = 0; i < 5; i++)
-            {
-                navCur[i] = UIKit.Disc(nav, "Cur_" + (i + 1), nx[i] - 4f, 0f, 90f, UIKit.C(0xE8B04A, 0.45f));
-                navCur[i].rectTransform.sizeDelta = new Vector2(nw[i] + 8f, 100f);
-                navCur[i].gameObject.SetActive(false);
-            }
-            Image navArt = UIKit.Box(nav, "Img_Nav", 0, 0, 557, 93, Color.white);
-            Sprite navSp = UIKit.LoadSprite("UI/Map/level_nav");
-            if (navSp != null) navArt.sprite = navSp; else navArt.color = UIKit.C(0xFFFFFF, 0.15f);
+            // 把整张图按图标切成 5 个图标 + 4 段虚线连接，这样可以单独给某个图标变暗或变亮
+            Texture2D navTex = Resources.Load<Texture2D>("UI/Map/level_nav");
+            float sx = navTex != null ? navTex.width / 557f : 1f;
             for (int i = 0; i < 5; i++)
             {
                 int idx = i;
-                navLock[i] = UIKit.Box(nav, "Lock_" + (i + 1), nx[i], 0f, nw[i], 93f, UIKit.C(0x12122A, 0.6f));
+                navLock[i] = NavSlice(nav, navTex, sx, "Badge_" + (i + 1), nx[i], nw[i]);
+                if (i < 4) NavSlice(nav, navTex, sx, "Link_" + (i + 1), nx[i] + nw[i], nx[i + 1] - nx[i] - nw[i]);
                 HitZone(nav, "Btn_Map" + (i + 1), nx[i], 0f, nw[i], 93f, () => OnNavClick(idx));
             }
 
@@ -409,6 +402,14 @@ namespace Wuyuan.Game
             btnCurImg = vc.GetComponent<Image>();
 
             UIKit.Btn(root, "Tab_Testimony", "证词\n清单", 0, 200, 53, 56, UIKit.Panel, ToggleDrawer, 18, Color.white);
+        }
+
+        static Image NavSlice(Transform parent, Texture2D tex, float sx, string name, float x, float w)
+        {
+            Image img = UIKit.Box(parent, name, x, 0f, w, 93f, Color.white);
+            if (tex != null)
+                img.sprite = Sprite.Create(tex, new Rect(x * sx, 0f, w * sx, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            return img;
         }
 
         /// <summary>透明点击区。</summary>
@@ -623,8 +624,8 @@ namespace Wuyuan.Game
             for (int i = 0; i < 5; i++)
             {
                 bool open = i < app.Pack.Levels.Count && i <= S.Cur;   // 数据里没有的关卡一律当作未解锁
-                navLock[i].gameObject.SetActive(!open);
-                navCur[i].gameObject.SetActive(open && !viewAll && viewLevel == i);
+                bool current = open && !viewAll && viewLevel == i;
+                navLock[i].color = !open ? new Color(0.35f, 0.35f, 0.4f, 0.8f) : current ? Color.white : new Color(0.8f, 0.8f, 0.85f, 1f);
             }
             btnAllImg.color = viewAll ? UIKit.Accent : UIKit.Light;
             btnCurImg.color = !viewAll && viewLevel == S.Cur ? UIKit.Accent : UIKit.Light;
