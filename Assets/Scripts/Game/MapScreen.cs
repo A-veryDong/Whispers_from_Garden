@@ -91,7 +91,7 @@ namespace Wuyuan.Game
     {
         const float CS = 100f;               // 一格在地图内容坐标里的边长
         const float VX = 381f, VY = 97f, VW = 1262f, VH = 844f;   // Figma Area_Map
-        const float BW = 470f, BH = 290f;    // 证词气泡尺寸
+        const float BW = 328f;                // 证词气泡宽度（Figma Bubble 328）
 
         sealed class NpcView
         {
@@ -1423,10 +1423,16 @@ namespace Wuyuan.Game
             if (had && chk != null) { RefreshRoutes(); RefreshHighlights(); }
         }
 
+        /// <summary>
+        /// 证词气泡，按 Figma：底图 328×134（自带头像圈、两条横线、状态标签、翻页箭头、关闭叉），
+        /// 名字图 (14,20)，进度 (161,20)，正文从 y=53 起，每行 22 像素（正好落在底图两条横线上）。
+        /// 证词比设计稿里的两行长，所以把底图切成上、中、下三段：中间一小条纸面拉长，最后两行文字压在下段的横线上。
+        /// </summary>
         void BuildBubble()
         {
             if (bubble != null) Destroy(bubble);
             bubble = null;
+            bubbleTail = null;
             if (selSeg < 0 || chk == null) return;
             Level lv = Lv(viewLevel);
             if (selSeg >= lv.Segs.Count) return;
@@ -1435,80 +1441,96 @@ namespace Wuyuan.Game
             List<int> idx = lv.SegsOf(seg.Who);
             int shown = S.ShownOf(lv, seg.Who);
             int pos = idx.IndexOf(selSeg);
+            bool ok = res.Result == EvalResult.Ok;
 
-            /* 气泡高度随文字长度变：正文每行约 17 个字（宽 400、字号 23），所想（成立后才出现）每行约 20 个字（字号 21） */
-            const int BodyCharsPerLine = 27, ThinkCharsPerLine = 30;
-            bool okNow = res.Result == EvalResult.Ok;
-            string think = okNow && !string.IsNullOrEmpty(seg.Think) ? seg.Think : null;
-            int bodyLines = Mathf.Max(3, Mathf.CeilToInt(seg.See.Length / (float)BodyCharsPerLine));
-            int thinkLines = think != null ? Mathf.CeilToInt(think.Length / (float)ThinkCharsPerLine) : 0;
-            float bodyH = bodyLines * 30f;                       // 字号 23，行距 1.1，约 30 像素一行
-            float thinkH = thinkLines * 28f;
-            float yChips = 20f + bodyH + 8f;                     // 术语按钮
-            float yThink = yChips + 42f;                         // 所想
-            float yProg = yThink + (thinkLines > 0 ? thinkH + 10f : 0f);   // 证词进度
-            float yTags = yProg + 40f;                           // 标签和翻页
-            float bubbleH = Mathf.Max(BH, yTags + 36f + 16f);
+            const float LineH = 22f;
+            string think = ok && !string.IsNullOrEmpty(seg.Think) ? seg.Think : null;
+            string body = seg.See + (think != null ? "\n<color=#7A5C2E>" + think + "</color>" : "");
 
-            RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, bubbleH);
-            var bg = b.gameObject.AddComponent<Image>();
-            bg.color = UIKit.Dark;
-            bg.raycastTarget = true;
+            // 先量正文要几行，再决定气泡加长多少
+            RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, 300);
             bubble = b.gameObject;
-            bubbleH_ = bubbleH;
+            Text probe = UIKit.Label(b, "Text_Body", body, 19, 53, 290, 3000, 15, UIKit.C(0x3A3347));
+            probe.lineSpacing = 1.2f;
+            probe.supportRichText = true;
+            int lines = Mathf.Max(2, Mathf.CeilToInt(PopupUtil.TextHeight(probe) / LineH));
+            float extra = (lines - 2) * LineH;
+            UIKit.SetRect(probe.rectTransform, 19, 53, 290, lines * LineH + 4);
 
-            // 小尾巴：指向人物。人物在左边时在气泡左侧，空间不够时气泡翻到人物左边，尾巴在右侧
-            Image tail = UIKit.Box(b, "Tail", 0, 0, 26, 26, UIKit.Dark);
-            bubbleTail = tail.rectTransform;
-            bubbleTail.pivot = new Vector2(0.5f, 0.5f);
-            bubbleTail.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            // 底图三段
+            Texture2D tex = Resources.Load<Texture2D>(ok ? "UI/Map/bubble_ok" : "UI/Map/bubble_no");
+            Image top = UIKit.Box(b, "Base_Top", 0, 7, 328, 54, tex != null ? Color.white : UIKit.C(0xE2DCE8), true);
+            Image mid = UIKit.Box(b, "Base_Mid", 0, 61, 328, 4 + extra, tex != null ? Color.white : UIKit.C(0xE2DCE8), true);
+            Image bot = UIKit.Box(b, "Base_Bottom", 0, 65 + extra, 328, 76, tex != null ? Color.white : UIKit.C(0xE2DCE8), true);
+            if (tex != null)
+            {
+                float sx = tex.width / 328f, sy = tex.height / 134f;
+                top.sprite = Sprite.Create(tex, new Rect(0, tex.height - 54 * sy, 328 * sx, 54 * sy), new Vector2(0.5f, 0.5f), 100f);
+                mid.sprite = Sprite.Create(tex, new Rect(0, tex.height - 58 * sy, 328 * sx, 4 * sy), new Vector2(0.5f, 0.5f), 100f);
+                bot.sprite = Sprite.Create(tex, new Rect(0, 0, 328 * sx, 76 * sy), new Vector2(0.5f, 0.5f), 100f);
+            }
+            probe.transform.SetAsLastSibling();
 
-            UIKit.Label(b, "Text_Body", seg.See, 24, 20, 400, bodyH, 23, Color.white);
-            if (think != null)
-                UIKit.Label(b, "Text_Think", think, 24, yThink, 410, thinkH, 21, UIKit.C(0xC9B88A));
-            UIKit.Btn(b, "Btn_Close", "✕", 430, 8, 32, 32, UIKit.C(0xE0E0E0), CloseBubble, 20);
+            // 人物名（带头像的图）
+            string nameRes = seg.Who == "赵华" ? "UI/Map/name_zhaohua" : seg.Who == "张子笑" ? "UI/Map/name_zhang" : null;
+            Sprite nameSp = nameRes != null ? UIKit.LoadSprite(nameRes) : null;
+            if (nameSp != null)
+            {
+                Image nm = UIKit.Box(b, "Img_Speaker", 14, 20, seg.Who == "赵华" ? 97 : 122, 25, Color.white);
+                nm.sprite = nameSp;
+            }
+            else UIKit.Label(b, "Text_Speaker", PName(seg.Who).ToUpperInvariant(), 44, 22, 110, 22, 14, UIKit.C(0x3A3347), TextAnchor.MiddleLeft, false);
 
-            // 术语和组合名：点开看说明
-            float cx = 24;
+            // 步骤：N STEPS IN TOTAL + 小圆点（当前步骤实心）
+            int total = idx.Count;
+            UIKit.Label(b, "Text_Steps", total + " STEPS IN TOTAL", 161, 20, 110, 22, 11, UIKit.C(0x8E83A8), TextAnchor.MiddleLeft, false);
+            Sprite on = UIKit.LoadSprite("UI/Map/step_on"), off = UIKit.LoadSprite("UI/Map/step_off");
+            for (int i = 0; i < total; i++)
+            {
+                Image d = UIKit.Box(b, "Step_" + (i + 1), 299 - 12 * (total - i), 27, 8, 8, Color.white);
+                Sprite s = i == pos ? on : off;
+                if (s != null) d.sprite = s; else d.color = i == pos ? UIKit.C(0xA48CC8) : UIKit.C(0xD6CDE4);
+            }
+
+            // 关闭和翻页：图上已经画了叉和箭头，只放点击区
+            HitZone(b, "Btn_Close", 306, 6, 22, 24, CloseBubble);
+            float yArrows = 104 + extra;
+            HitZone(b, "Btn_Prev", 254, yArrows, 26, 24, () => { if (pos > 0) SelectSeg(seg.Who, idx[pos - 1]); });
+            HitZone(b, "Btn_Next", 282, yArrows, 26, 24, () => { if (pos < shown - 1) SelectSeg(seg.Who, idx[pos + 1]); });
+
+            // 气泡下面：对上几项 + 术语按钮（设计稿里没有，英文证词里的规则词靠它们点开解释）
+            float yBelow = 141 + extra + 6;
+            string prog;
+            if (ok) prog = "All matched";
+            else if (seg.Type == SegType.Line) prog = "What the line of sight shows doesn't match";
+            else prog = "Matched " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count;
+            Image strip = UIKit.Box(b, "Strip_Below", 0, yBelow, 328, 22, UIKit.C(0x1B1830, 0.8f));
+            UIKit.Label(strip.transform, "Text_Progress", prog, 8, 0, 312, 22, 12, ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080), TextAnchor.MiddleLeft, false);
+
+            float cx = 0f, cy = yBelow + 28f;
             var usedTerms = new HashSet<string>();
             int chips = 0;
             foreach (TermWord tw in NotesData.TermWords)
             {
                 if (chips >= 4 || seg.See.IndexOf(tw.Word, StringComparison.OrdinalIgnoreCase) < 0 || usedTerms.Contains(tw.TermId)) continue;
-                float w = 22 + 10.5f * tw.Word.Length;
-                if (cx + w > 446f) continue;   // 放不下就不显示（英文词比较长）
+                float w = 18 + 8.5f * tw.Word.Length;
+                if (cx + w > 328f) { cx = 0f; cy += 30f; }
                 usedTerms.Add(tw.TermId);
                 string tid = tw.TermId;
-                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 17, UIKit.Red);
-                cx += w + 8; chips++;
+                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, cy, w, 26, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 14, UIKit.Red);
+                cx += w + 6; chips++;
             }
             foreach (ComboDef def in ComboLibrary.All)
             {
                 if (chips >= 4 || seg.See.IndexOf(def.Name, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                float w = 18 + 8.5f * def.Name.Length;
+                if (cx + w > 328f) { cx = 0f; cy += 30f; }
                 string cid = def.Id;
-                float w = 22 + 10.5f * def.Name.Length;
-                if (cx + w > 446f) continue;
-                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 17, UIKit.Red);
-                cx += w + 8; chips++;
+                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, cy, w, 26, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 14, UIKit.Red);
+                cx += w + 6; chips++;
             }
 
-            // 证词进度：只说对上几项，不说在哪一格
-            string prog;
-            if (res.Result == EvalResult.Ok) prog = "All matched";
-            else if (seg.Type == SegType.Line) prog = "What the line of sight shows doesn't match";
-            else prog = "Matched " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count;
-            UIKit.Label(b, "Text_Progress", prog, 24, yProg, 420, 30, 20, res.Result == EvalResult.Ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080));
-
-            UIKit.Box(b, "Tag_Seg", 24, yTags, 96, 36, UIKit.Light);
-            UIKit.Label(b, "Text_Seg", "Testimony " + (pos + 1), 24, yTags, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
-            bool ok = res.Result == EvalResult.Ok;
-            UIKit.Box(b, "Tag_Verified", 130, yTags, 120, 36, ok ? UIKit.C(0x6DBF6D) : UIKit.C(0xBDBDBD));
-            UIKit.Label(b, "Text_Verified", ok ? "Verified" : "Not Established", 130, yTags, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
-
-            Button prev = UIKit.Btn(b, "Btn_Prev", "◀", 368, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos - 1]), 18);
-            Button next = UIKit.Btn(b, "Btn_Next", "▶", 418, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos + 1]), 18);
-            prev.interactable = pos > 0;
-            next.interactable = pos < shown - 1;
+            bubbleH_ = cy + 32f;
             RepositionBubble();
         }
 
@@ -1518,15 +1540,11 @@ namespace Wuyuan.Game
             NpcView v;
             if (!npcs.TryGetValue(selWho, out v)) return;
             Vector2 sp = ContentToRoot(v.Pos.x, v.Pos.y);
-            bool onRight = sp.x + 50f + BW <= VX + VW - 10f;      // 右边放得下就放右边，否则翻到左边
-            float x = Mathf.Clamp(onRight ? sp.x + 50f : sp.x - 50f - BW, VX + 10f, VX + VW - BW - 10f);
-            float y = Mathf.Clamp(sp.y - bubbleH_ / 2f, VY + 10f, VY + VH - bubbleH_ - 10f);
+            const float Gap = 40f;
+            bool onRight = sp.x + Gap + BW <= VX + VW - 10f;      // 右边放得下就放右边，否则翻到左边
+            float x = Mathf.Clamp(onRight ? sp.x + Gap : sp.x - Gap - BW, VX + 10f, VX + VW - BW - 10f);
+            float y = Mathf.Clamp(sp.y - 60f, VY + 10f, Mathf.Max(VY + 10f, VY + VH - bubbleH_ - 10f));
             UIKit.SetRect((RectTransform)bubble.transform, x, y, BW, bubbleH_);
-            if (bubbleTail != null)
-            {
-                float ty = Mathf.Clamp(sp.y - y, 36f, bubbleH_ - 36f);   // 尾巴的高度跟着人物，限制在气泡边框内
-                bubbleTail.anchoredPosition = new Vector2(onRight ? 0f : BW, -ty);
-            }
         }
 
         // ==================================================================
