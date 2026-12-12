@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -168,12 +168,22 @@ namespace Wuyuan.Game
         readonly Button[] atomBtns = new Button[SlotCount];
         readonly Image[] atomImgs = new Image[SlotCount];
         readonly Text[] atomCounts = new Text[SlotCount];
-        readonly Text[] atomNames = new Text[SlotCount];
-        readonly Image[] atomIcons = new Image[SlotCount];
-        readonly Text[] atomIconTxt = new Text[SlotCount];
+        readonly Image[] atomArt = new Image[SlotCount];
         /// <summary>每个格子当前对应的素材种类（随关卡变化）。</summary>
         readonly string[] slotKind = new string[SlotCount];
-        RectTransform comboContent;
+        RectTransform comboLayer;
+
+        /// <summary>素材 → 物件库图片名（Resources/UI/Library/atom_xxx[_sel].png）。矶暂时借用石的图。</summary>
+        static readonly Dictionary<string, string> AtomArtName = new Dictionary<string, string>
+        {
+            { "石", "stone" }, { "竹", "bamboo" }, { "树", "tree" }, { "花", "flower" }, { "草", "mondo" },
+            { "蕉", "banana" }, { "笋", "spire" }, { "矶", "stone" }, { "人", "person" },
+        };
+        /// <summary>组合 → 卡片图片名。没有图的组合用色块卡片。</summary>
+        static readonly Dictionary<string, string> ComboArtName = new Dictionary<string, string>
+        {
+            { "huatai", "huatai" }, { "qiangjiao", "zhushi" },
+        };
 
         // 抽屉
         GameObject drawer;
@@ -445,28 +455,30 @@ namespace Wuyuan.Game
 
         void BuildLibrary()
         {
-            UIKit.Box(root, "Panel_Library", 1455, 90, 465, 990, UIKit.Panel, true);
-            UIKit.Label(root, "Text_LibraryTitle", "物件库", 1485, 112, 300, 50, 34, Color.white);
-            UIKit.Label(root, "Text_Limited", "有限资源", 1485, 180, 300, 32, 22, Color.white);
+            // 底部物件库横条 Panel_Library (29,871) 1860×173。底板图自带两盏灯和 Limited Items / Item Presets 竖标签
+            Image panel = UIKit.Box(root, "Panel_Library", 27, 869, 1872, 181, Color.white, true);
+            Sprite panelSp = UIKit.LoadSprite("UI/Library/panel");
+            if (panelSp != null) panel.sprite = panelSp; else panel.color = UIKit.C(0x1C1C2E);
 
-            /* 格子先全部建好，位置、名字、图标和数量在 RefreshLibrary 里按本关可用的素材定 */
+            /* 素材格先全部建好，位置、图和数量在 RefreshLibrary 里按本关可用的素材定 */
             for (int i = 0; i < SlotCount; i++)
             {
                 int idx = i;
-                Button b = UIKit.Btn(root, "Slot_Atom_" + (i + 1), null, 1485, 232, 178, 95, UIKit.Light, () => ToggleAtom(slotKind[idx]));
+                Image hit = UIKit.Box(root, "Slot_Atom_" + (i + 1), 0, 0, 109, 101, new Color(1, 1, 1, 0), true);
+                Button b = hit.gameObject.AddComponent<Button>();
+                b.targetGraphic = hit;
+                b.transition = Selectable.Transition.None;
+                b.navigation = new Navigation { mode = Navigation.Mode.None };
+                b.onClick.AddListener(() => ToggleAtom(slotKind[idx]));
                 atomBtns[i] = b;
-                atomImgs[i] = b.GetComponent<Image>();
-                atomNames[i] = UIKit.Label(b.transform, "Name", "", 10, 6, 100, 28, 22, UIKit.Dark);
-                atomIcons[i] = UIKit.Box(b.transform, "Icon", 108, 14, 56, 56, Color.gray);
-                atomIconTxt[i] = UIKit.Label(atomIcons[i].transform, "t", "", 0, 0, 56, 56, 30, Color.white, TextAnchor.MiddleCenter, false);
-                atomCounts[i] = UIKit.Label(b.transform, "Count", "", 10, 62, 100, 26, 18, UIKit.Dark);
+                atomImgs[i] = hit;
+                atomArt[i] = UIKit.Box(hit.transform, "Art", 0, 0, 109, 101, Color.white);
+                atomCounts[i] = UIKit.Label(hit.transform, "Count", "", 50, 77, 54, 22, 17, Color.white, TextAnchor.MiddleRight, false);
                 b.gameObject.SetActive(false);
             }
 
-            UIKit.Label(root, "Text_Combo", "组合资源", 1485, 718, 300, 32, 22, Color.white);
-            UIKit.VScroll(root, "Scroll_Combo", 1485, 768, 405, 307, out comboContent);
+            comboLayer = UIKit.Rect(root, "Layer_Combos", 0, 0, 1920, 1080);
         }
-
         void BuildActionButtons()
         {
             btnRemove = UIKit.RoundBtn(root, "Btn_Remove", "✕", 0, 0, 44, UIKit.Light, OnRemoveAction, 26);
@@ -782,15 +794,13 @@ namespace Wuyuan.Game
             Dictionary<string, int> rem = S.Remaining();
             Level lv = Lv(viewLevel);
 
-            /* 本关可用的素材，按固定顺序排：8 种库存素材，最后是"人" */
+            /* 本关可用的素材，按设计稿里的顺序（蕉 树 笋 石 矶 花 草 竹）排，最后是"人" */
             var kinds = new List<string>();
-            foreach (string k in Kinds.Atoms) if (lv.Atoms.Contains(k)) kinds.Add(k);
+            foreach (string k in new[] { "蕉", "树", "笋", "石", "矶", "花", "草", "竹" }) if (lv.Atoms.Contains(k)) kinds.Add(k);
             if (lv.Atoms.Contains(Kinds.Human)) kinds.Add(Kinds.Human);
 
-            /* 两列。最多 9 种时行距要压紧，才不会盖到下面的"组合资源" */
-            float[] cx = { 1485, 1712 };
-            int rows = (kinds.Count + 1) / 2;
-            float pitch = rows <= 4 ? 121f : 96f;
+            /* 素材格：每格 109×101，间距 127，整排以 x=684（横条里素材区的中线）为中心，y=907 */
+            float startX = 29f + 684f - (127f * kinds.Count - 18f) / 2f;
             for (int i = 0; i < SlotCount; i++)
             {
                 bool used = i < kinds.Count;
@@ -799,38 +809,79 @@ namespace Wuyuan.Game
 
                 string kind = kinds[i];
                 slotKind[i] = kind;
-                UIKit.SetRect((RectTransform)atomBtns[i].transform, cx[i % 2], 232 + (i / 2) * pitch, 178, 95);
-                atomNames[i].text = Kinds.DisplayName(kind);
-                atomIcons[i].color = Palette.Kind(kind);
-                atomIconTxt[i].text = kind;
+                UIKit.SetRect((RectTransform)atomBtns[i].transform, startX + 127f * i, 907f, 109f, 101f);
 
                 bool held = heldKind == kind;
                 bool free = kind == Kinds.Human;   // "人"免费，可以多放几个当草稿
                 int n;
                 rem.TryGetValue(kind, out n);
-                atomCounts[i].text = free ? "不限量" : "数量：" + Math.Max(0, n);
-                atomBtns[i].interactable = held || ((free || n > 0) && S.Editable(lv));
-                atomImgs[i].color = held ? UIKit.Accent : UIKit.Light;
+                bool usable = held || ((free || n > 0) && S.Editable(lv));
+                atomCounts[i].text = free ? "∞" : "×" + Math.Max(0, n);
+                atomBtns[i].interactable = usable;
+
+                string art;
+                Sprite sp = AtomArtName.TryGetValue(kind, out art) ? UIKit.LoadSprite("UI/Library/atom_" + art + (held ? "_sel" : "")) : null;
+                Image img = atomArt[i];
+                if (sp != null)
+                {
+                    img.sprite = sp;
+                    img.color = usable ? Color.white : new Color(0.45f, 0.45f, 0.5f, 1f);
+                }
+                else   // 没有图的素材退回色块
+                {
+                    img.sprite = null;
+                    img.color = usable ? Palette.Kind(kind) : Palette.Kind(kind) * 0.5f;
+                }
+                if (held) UIKit.SetRect(img.rectTransform, -8f, -7.5f, 125f, 116f);
+                else UIKit.SetRect(img.rectTransform, 0f, 0f, 109f, 101f);
             }
 
-            UIKit.ClearChildren(comboContent);
-            int row = 0;
-            foreach (ComboDef def in ComboLibrary.All)
+            /* 组合资源：从 x=1371 起，每张 199×101，间距 225，y=907。解锁的组合不到 2 个时，后面补一张"未解锁"卡片。
+               超过 2 个时整体缩小，免得溢出横条 */
+            UIKit.ClearChildren(comboLayer);
+            var defs = ComboLibrary.All.Where(d => S.Unlocked.Contains(d.Id)).ToList();
+            int slots = Mathf.Max(2, defs.Count);
+            float cs = slots <= 2 ? 1f : Mathf.Clamp((1889f - 1371f - 10f) / (slots * 225f - 26f), 0.4f, 1f);
+            float cw = 199f * cs, ch = 101f * cs, cp = 225f * cs;
+            for (int i = 0; i < slots; i++)
             {
-                if (!S.Unlocked.Contains(def.Id)) continue;
+                float x = 1371f + cp * i;
+                float y = 907f + (101f - ch) / 2f;
+                if (i >= defs.Count)
+                {
+                    Image lockImg = UIKit.Box(comboLayer, "Slot_Combo_Locked", x, y, cw, ch, Color.white);
+                    Sprite ls = UIKit.LoadSprite("UI/Library/card_locked");
+                    if (ls != null) lockImg.sprite = ls; else lockImg.color = UIKit.C(0x303048);
+                    continue;
+                }
+                ComboDef def = defs[i];
                 string id = def.Id;
                 bool afford = CanAfford(def, rem);
                 bool held = heldCombo == id;
-                Button b = UIKit.Btn(comboContent, "Slot_Combo_" + id, null, 0, row * 118, 405, 95,
-                    held ? UIKit.Accent : (afford ? UIKit.Light : UIKit.C(0x9C9C9C)), () => ToggleCombo(id));
-                UIKit.Label(b.transform, "Name", def.Name, 120, 8, 270, 34, 26, UIKit.Dark);
-                UIKit.Label(b.transform, "Desc", Composition(def), 120, 48, 270, 30, 20, UIKit.C(0x505050));
-                DrawMini(b.transform, S.ComboFootprint(id, 0, false), 14, 14, 20);
-                row++;
+                string cardName;
+                Sprite cs2 = ComboArtName.TryGetValue(id, out cardName) ? UIKit.LoadSprite("UI/Library/card_" + cardName + (held ? "_sel" : "")) : null;
+                Image card = UIKit.Box(comboLayer, "Slot_Combo_" + id, x, y, cw, ch, Color.white, true);
+                Color tint = afford ? Color.white : new Color(0.5f, 0.5f, 0.55f, 1f);
+                if (cs2 != null)
+                {
+                    card.sprite = cs2;
+                    card.color = tint;
+                    if (held) UIKit.SetRect(card.rectTransform, x - 6.5f * cs, y - 3f * cs, 212f * cs, 107f * cs);
+                }
+                else   // 还没有卡片图的组合：色块卡片，写名字和组成
+                {
+                    card.color = held ? UIKit.Accent : (afford ? UIKit.Light : UIKit.C(0x9C9C9C));
+                    UIKit.Label(card.transform, "Name", def.Name, 80, 8, 112, 30, 22, UIKit.Dark);
+                    UIKit.Label(card.transform, "Desc", Composition(def), 80, 44, 112, 50, 16, UIKit.C(0x505050));
+                    DrawMini(card.transform, S.ComboFootprint(id, 0, false), 10, 10, 16);
+                }
+                Button cb = card.gameObject.AddComponent<Button>();
+                cb.targetGraphic = card;
+                cb.transition = Selectable.Transition.None;
+                cb.navigation = new Navigation { mode = Navigation.Mode.None };
+                cb.onClick.AddListener(() => ToggleCombo(id));
             }
-            UIKit.SetContentHeight(comboContent, Mathf.Max(307f, row * 118f));
         }
-
         static string Composition(ComboDef def)
         {
             var counts = new List<KeyValuePair<string, int>>();
