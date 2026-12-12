@@ -139,7 +139,6 @@ namespace Wuyuan.Game
         string selWho;
         int selSeg = -1;
         GameObject bubble;
-        RectTransform bubbleTail;
 
         // 底图：Resources/Maps/map_base_p1.png … p5.png，有的话盖住色块，格子仍然只负责逻辑
         RectTransform baseLayer;
@@ -1432,7 +1431,6 @@ namespace Wuyuan.Game
         {
             if (bubble != null) Destroy(bubble);
             bubble = null;
-            bubbleTail = null;
             if (selSeg < 0 || chk == null) return;
             Level lv = Lv(viewLevel);
             if (selSeg >= lv.Segs.Count) return;
