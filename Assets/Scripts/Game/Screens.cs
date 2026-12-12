@@ -106,7 +106,7 @@ namespace Wuyuan.Game
             Image mapImg = UIKit.Box(root, "Img_MapBase", 381, 97, 1262, 844, Color.white);
             Sprite mapSp = UIKit.LoadSprite("Maps/map_base_p1");
             if (mapSp != null) mapImg.sprite = mapSp; else mapImg.color = new Color(0, 0, 0, 0);
-            UIKit.Box(root, "Img_Mask", 0, 0, 1920, 1080, UIKit.C(0x1A1A22, 0.62f));
+            UIKit.Box(root, "Img_Mask", 0, 0, 1920, 1080, UIKit.C(0x1A1A22, 0.8f));
             portraits["Zhang Zixiao"] = UIKit.LoadSprite("UI/Dialogue/portrait_zhang");
             portraits["Zhao Hua"] = UIKit.LoadSprite("UI/Dialogue/portrait_zhao");
             portraits["Officer Zhou"] = UIKit.LoadSprite("UI/Dialogue/portrait_police");
@@ -148,11 +148,12 @@ namespace Wuyuan.Game
             if (portraits.TryGetValue(speaker, out sp) && sp != null)
             {
                 // 立绘按高度 929 放在左边，水平中心和张子笑的立绘对齐（x≈434），宽度跟着图的比例走
-                float w = 929f * sp.rect.width / sp.rect.height;
+                float h = speaker == "Zhang Zixiao" ? 929f : 1040f;   // 赵华和警官的立绘再大一些：脚底（屏幕底边）不动，向上放大
+                float w = h * sp.rect.width / sp.rect.height;
                 portrait.enabled = true;
                 portrait.sprite = sp;
                 portrait.color = Color.white;
-                UIKit.SetRect(portrait.rectTransform, 434f - w / 2f, 151f, w, 929f);
+                UIKit.SetRect(portrait.rectTransform, 434f - w / 2f, 1080f - h, w, h);
             }
             else portrait.enabled = false;   // "Me" 等没有立绘的说话人：不显示人物
         }
@@ -215,16 +216,20 @@ namespace Wuyuan.Game
         public IntroScreen(GameApp app, RectTransform root)
         {
             this.app = app;
-            Image bg = UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
+            // 序幕页：主界面的底图做背景，中间一块半透明深色底放地点名和序幕文字（正式的序幕插图还没有）
+            Image bg = UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.C(0x15121F), true);
+            Sprite bgSp = UIKit.LoadSprite("UI/Map/bg_main");
+            if (bgSp != null) { bg.sprite = bgSp; bg.color = Color.white; }
             var b = bg.gameObject.AddComponent<Button>();
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => app.FinishIntro());
 
-            UIKit.Box(root, "Img_WindowFrame", 560, 35, 800, 925, UIKit.C(0xA8A8A8));
-            UIKit.Box(root, "Img_Illustration", 592, 70, 736, 855, UIKit.C(0x6E3A24));
-            intro = UIKit.Label(root, "Text_Intro", "", 620, 100, 680, 300, 28, UIKit.C(0xF1D9B5), TextAnchor.UpperCenter);
-            caption = UIKit.Label(root, "Text_Caption", "", 0, 975, 1920, 60, 38, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(root, "Text_Hint", "Click anywhere to continue", 1500, 1020, 380, 40, 24, UIKit.C(0x808080), TextAnchor.MiddleRight);
+            UIKit.Box(root, "Img_TextPanel", 460, 130, 1000, 800, UIKit.C(0x0D0B18, 0.72f));
+            UIKit.Box(root, "Img_TitleRule", 560, 262, 800, 2, UIKit.C(0xC9AE78, 0.8f));
+            caption = UIKit.Label(root, "Text_Caption", "", 460, 170, 1000, 70, 40, UIKit.C(0xE9D8A6), TextAnchor.MiddleCenter, false);
+            intro = UIKit.Label(root, "Text_Intro", "", 560, 295, 800, 560, 26, UIKit.C(0xE8E0F4), TextAnchor.UpperLeft);
+            intro.lineSpacing = 1.3f;
+            UIKit.Label(root, "Text_Hint", "Click anywhere to continue", 460, 880, 1000, 36, 20, UIKit.C(0x9A94B0), TextAnchor.MiddleCenter, false);
         }
 
         public void OnShow()

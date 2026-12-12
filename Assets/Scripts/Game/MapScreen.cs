@@ -98,6 +98,7 @@ namespace Wuyuan.Game
             public string Who;
             public RectTransform Rt;
             public Image Img;
+            public Image Body;   // Q 版小人的身体图（没有图时为 null）
             public Vector2 Pos;
             public Vector2 Target;
             public Color Base;
@@ -723,6 +724,30 @@ namespace Wuyuan.Game
             foreach (string who in lv.People)
             {
                 string w = who;
+                // Q 版小人：有三视图的人物（赵华、张子笑）用图，没有的退回圆点
+                string charKey = w == "赵华" ? "zhao" : w == "张子笑" ? "zhang" : null;
+                Sprite front = charKey != null ? UIKit.LoadSprite("UI/Chars/" + charKey + "1") : null;
+                if (front != null)
+                {
+                    const float Sc = 1.035f;   // 图是按屏幕像素画的，地图内容比屏幕略大一点点
+                    RectTransform holder = UIKit.Rect(npcLayer, "Npc_" + w, 0, 0, 80f, 108f);
+                    holder.pivot = new Vector2(0.5f, 0.5f);
+                    Image hit = holder.gameObject.AddComponent<Image>();
+                    hit.color = new Color(1f, 1f, 1f, 0f);
+                    UIKit.MakeButton(hit).onClick.AddListener(() => SelectPerson(w));
+                    Sprite shSp = UIKit.LoadSprite("UI/Chars/shadow");
+                    if (shSp != null)
+                    {
+                        Image shadow = UIKit.Box(holder, "Shadow", 0, 0, shSp.rect.width * Sc, shSp.rect.height * Sc, Color.white);
+                        shadow.sprite = shSp;
+                        BottomCenter(shadow.rectTransform, 0f, -4f);
+                    }
+                    Image body = UIKit.Box(holder, "Body", 0, 0, front.rect.width * Sc, front.rect.height * Sc, Color.white);
+                    body.sprite = front;
+                    BottomCenter(body.rectTransform, 0f, 8f);
+                    npcs[w] = new NpcView { Who = w, Rt = holder, Img = body, Body = body, Base = Color.white };
+                    continue;
+                }
                 Color pc;
                 if (!ColorUtility.TryParseHtmlString(app.Pack.PersonById(w).Color, out pc)) pc = UIKit.Dark;
                 Image img = UIKit.Disc(npcLayer, "Npc_" + w, 0, 0, 64, pc, true);
@@ -749,7 +774,43 @@ namespace Wuyuan.Game
         {
             if (npcLevel != viewLevel) BuildNpcs();
             Level lv = Lv(viewLevel);
-            foreach (NpcView v in npcs.Values) v.Target = CellCenter(LatestFrom(lv, v.Who));
+            foreach (NpcView v in npcs.Values) { v.Target = CellCenter(LatestFrom(lv, v.Who)); UpdateFacing(v); }
+        }
+
+        static void BottomCenter(RectTransform r, float x, float y)
+        {
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f);
+            r.pivot = new Vector2(0.5f, 0f);
+            r.anchoredPosition = new Vector2(x, y);
+        }
+
+        /// <summary>
+        /// 小人朝向：看着证词说的内容。线视朝视线方向；区域证词朝区域中心；相对证词朝被问到的那一格。
+        /// 三视图：1 正面（朝下）、2 侧面（朝左）、3 背面（朝上）；朝右就把侧面翻过来。
+        /// </summary>
+        void UpdateFacing(NpcView v)
+        {
+            if (v.Body == null) return;
+            Level lv = Lv(viewLevel);
+            List<int> idx = lv.SegsOf(v.Who);
+            int n = Math.Max(1, S.ShownOf(lv, v.Who));
+            Segment seg = lv.Segs[idx[n - 1]];
+            float dr = 0f, dc = 0f;   // 行向下为正，列向右为正
+            if (seg.Type == SegType.Line) { Off o = Dirs.Of(seg.Look); dr = o.R; dc = o.C; }
+            else if (seg.Type == SegType.Area && seg.Cells != null && seg.Cells.Count > 0)
+            {
+                dr = (float)seg.Cells.Average(p => p.R) - seg.From.R;
+                dc = (float)seg.Cells.Average(p => p.C) - seg.From.C;
+            }
+            else if (seg.Type == SegType.Adj) { dr = seg.Target.R - seg.From.R; dc = seg.Target.C - seg.From.C; }
+
+            int view = 1;
+            bool flip = false;
+            if (Mathf.Abs(dc) > 0.01f && Mathf.Abs(dc) >= Mathf.Abs(dr)) { view = 2; flip = dc > 0f; }
+            else if (dr < -0.01f) view = 3;
+            Sprite sp = UIKit.LoadSprite("UI/Chars/" + (v.Who == "赵华" ? "zhao" : "zhang") + view);
+            if (sp != null) v.Body.sprite = sp;
+            v.Body.rectTransform.localScale = new Vector3(flip ? -1f : 1f, 1f, 1f);
         }
 
         void Dash(Vector2 a, Vector2 b, Color col)
@@ -1610,19 +1671,19 @@ namespace Wuyuan.Game
                 float y = 7f + row * Pitch;
 
                 // 状态点：成立的点亮，没成立的暗
-                Image d = UIKit.Box(drawerContent, "Dot_" + (row + 1), 4, y, 11, 11, Color.white);
+                Image d = UIKit.Box(drawerContent, "Dot_" + (row + 1), 4, y + 3f, 11, 11, Color.white);
                 if (dot != null) d.sprite = dot; else d.color = UIKit.C(0xE8B04A);
                 if (!ok) d.color = new Color(1f, 1f, 1f, 0.3f);
 
-                UIKit.Label(drawerContent, "Text_Name_" + (row + 1), PName(s.Who), 22, y - 4, 168, 22, 16, ok ? Color.white : UIKit.C(0xD6D2E8), TextAnchor.UpperLeft, false);
-                UIKit.Label(drawerContent, "Text_Place_" + (row + 1), SegLabel(s), 22, y + 17, 168, 20, 13, UIKit.C(0xA9A4C4), TextAnchor.UpperLeft, false);
+                UIKit.Label(drawerContent, "Text_Name_" + (row + 1), PName(s.Who), 22, y - 1f, 168, 22, 16, ok ? Color.white : UIKit.C(0xD6D2E8), TextAnchor.UpperLeft, false);
+                UIKit.Label(drawerContent, "Text_Place_" + (row + 1), SegLabel(s), 22, y + 19f, 168, 20, 13, UIKit.C(0xA9A4C4), TextAnchor.UpperLeft, false);
 
                 if (div != null)
                 {
-                    Image dv = UIKit.Box(drawerContent, "Divider_" + (row + 1), 8.5f, y + 54f, 181, 1, Color.white);
+                    Image dv = UIKit.Box(drawerContent, "Divider_" + (row + 1), 8.5f, y + 49f, 181, 1, Color.white);
                     dv.sprite = div;
                 }
-                HitZone(drawerContent, "Item_Testimony_" + (row + 1), 0, y - 6, 190, 54, () => SelectSeg(s.Who, seg));
+                HitZone(drawerContent, "Item_Testimony_" + (row + 1), 0, y - 4f, 190, 54, () => SelectSeg(s.Who, seg));
                 row++;
             }
             UIKit.SetContentHeight(drawerContent, Mathf.Max(424f, row * Pitch + 20f));

@@ -202,7 +202,7 @@ namespace Wuyuan.Game
                 {
                     UIKit.RoundBtn(root, names[i], null, x + 13, 34, 58, UIKit.Light, () => act(), 17);
                 }
-                UIKit.Label(root, "Text_" + names[i], english[i], x - 4, 34 + 66, 92, 22, 14, Color.white, TextAnchor.UpperCenter, false);
+                if (tb == null) UIKit.Label(root, "Text_" + names[i], english[i], x - 4, 34 + 66, 92, 22, 14, Color.white, TextAnchor.UpperCenter, false);   // 工具栏图自带英文标签，只有没图的时候才自己写
             }
         }
 
