@@ -101,7 +101,14 @@ namespace Wuyuan.Game
         public AnimScreen(GameApp app, RectTransform root)
         {
             this.app = app;
-            UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.C(0x15121F), true);
+            // 背景：主界面的底图 + 地图底图（地图区 381,97 1262×844），上面盖一层半透明灰色遮罩
+            Image bgImg = UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.C(0x15121F), true);
+            Sprite bgSp = UIKit.LoadSprite("UI/Map/bg_main");
+            if (bgSp != null) { bgImg.sprite = bgSp; bgImg.color = Color.white; }
+            Image mapImg = UIKit.Box(root, "Img_MapBase", 381, 97, 1262, 844, Color.white);
+            Sprite mapSp = UIKit.LoadSprite("Maps/map_base_p1");
+            if (mapSp != null) mapImg.sprite = mapSp; else mapImg.color = new Color(0, 0, 0, 0);
+            UIKit.Box(root, "Img_Mask", 0, 0, 1920, 1080, UIKit.C(0x1A1A22, 0.62f));
             portraitZhang = UIKit.LoadSprite("UI/Dialogue/portrait_zhang");
             portrait = UIKit.Box(root, "Img_Portrait", 237, 151, 394, 929, Color.white);
 

@@ -486,8 +486,8 @@ namespace Wuyuan.Game
             if (panelSp != null) panel.sprite = panelSp; else panel.color = UIKit.C(0x1C1C2E);
 
             // 底板图里原来画的竖排标签已经抹掉了；用单独的标签牌（label_limited / label_combo）转 90° 横着放
-            LabelPlate("Img_LabelLimited", "UI/Library/label_limited", 171f, 957f);
-            LabelPlate("Img_LabelPresets", "UI/Library/label_combo", 1324f, 957f);
+            LabelPlate("Img_LabelLimited", "UI/Library/label_limited", 141f, 904.3f);
+            LabelPlate("Img_LabelPresets", "UI/Library/label_combo", 1274f, 904.3f);
 
             /* 素材格先全部建好，位置、图和数量在 RefreshLibrary 里按本关可用的素材定 */
             for (int i = 0; i < SlotCount; i++)
@@ -508,7 +508,7 @@ namespace Wuyuan.Game
 
             comboLayer = UIKit.Rect(root, "Layer_Combos", 0, 0, 1920, 1080);
         }
-        void LabelPlate(string name, string res, float cx, float cy)
+        /// <summary>标签牌：转 90° 之后，左上角放在 (x, y)（和原来竖排标签牌的左上角位置一致）。</summary>
         {
             Sprite sp = UIKit.LoadSprite(res);
             if (sp == null) return;
@@ -516,7 +516,7 @@ namespace Wuyuan.Game
             img.sprite = sp;
             RectTransform rt = img.rectTransform;
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(cx, -cy);
+            rt.anchoredPosition = new Vector2(x + 108f * 0.85f / 2f, -(y + 33f * 0.85f / 2f));
             rt.localRotation = Quaternion.Euler(0f, 0f, 90f);   // 逆时针转 90°，竖排的字就变成横排
             rt.localScale = new Vector3(0.85f, 0.85f, 1f);
         }
@@ -808,12 +808,7 @@ namespace Wuyuan.Game
         {
             UIKit.ClearChildren(hlLayer);
             PartDef p = M.Parts[Lv(viewLevel).Part];
-            float fx = p.OriginC * CS, fy = p.OriginR * CS, fw = p.W * CS, fh = p.H * CS;
-            Color fc = UIKit.C(0xB0703A, 0.9f);
-            UIKit.Box(hlLayer, "frame", fx - 4, fy - 4, fw + 8, 8, fc);
-            UIKit.Box(hlLayer, "frame", fx - 4, fy + fh - 4, fw + 8, 8, fc);
-            UIKit.Box(hlLayer, "frame", fx - 4, fy - 4, 8, fh + 8, fc);
-            UIKit.Box(hlLayer, "frame", fx + fw - 4, fy - 4, 8, fh + 8, fc);
+            // （以前这里画了一圈橙褐色的"关卡边框"，现在地图自带的底图已经有边了，去掉）
 
             if (selSeg < 0 || chk == null || selSeg >= chk.Segs.Count) return;
             Segment seg = Lv(viewLevel).Segs[selSeg];
@@ -846,7 +841,7 @@ namespace Wuyuan.Game
             if (lv.Atoms.Contains(Kinds.Human)) kinds.Add(Kinds.Human);
 
             /* 素材格：每格 109×101，间距 127，整排以 x=684（横条里素材区的中线）为中心，y=907 */
-            float startX = Mathf.Max(235f, 29f + 684f - (127f * kinds.Count - 18f) / 2f);   // 左边让出标签牌的位置
+            float startX = Mathf.Max(245f, 29f + 684f - (127f * kinds.Count - 18f) / 2f);   // 左边让出标签牌的位置
             for (int i = 0; i < SlotCount; i++)
             {
                 bool used = i < kinds.Count;
@@ -1473,9 +1468,12 @@ namespace Wuyuan.Game
             probe.supportRichText = true;
             probe.lineSpacing = 1f;
             float h1 = PopupUtil.TextHeight(probe);
-            int n = probe.cachedTextGeneratorForLayout.lineCount;
-            if (n <= 0) n = Mathf.Max(1, Mathf.RoundToInt(h1 / 18f));
-            probe.lineSpacing = Mathf.Max(0.6f, LineH / (h1 / n));
+            // 单行高度：拿一个单字的同字号文字量一次，比读文字生成器的行数可靠
+            Text oneLine = UIKit.Label(b, "Measure", "A", 0, 0, 290, 100, 15, Color.white);
+            float baseLine = Mathf.Max(8f, PopupUtil.TextHeight(oneLine));
+            Destroy(oneLine.gameObject);
+            int n = Mathf.Max(1, Mathf.RoundToInt(h1 / baseLine));
+            probe.lineSpacing = Mathf.Max(0.6f, LineH / baseLine);
             int lines = Mathf.Max(2, n);
             float extra = (lines - 2) * LineH;
             UIKit.SetRect(probe.rectTransform, 19, TextTop, 290, lines * LineH + 4);
