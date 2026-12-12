@@ -90,7 +90,7 @@ namespace Wuyuan.Game
     public sealed class MapScreen
     {
         const float CS = 100f;               // 一格在地图内容坐标里的边长
-        const float VX = 0f, VY = 136f, VW = 1455f, VH = 944f;
+        const float VX = 381f, VY = 97f, VW = 1262f, VH = 844f;   // Figma Area_Map
         const float BW = 470f, BH = 290f;    // 证词气泡尺寸
 
         sealed class NpcView
@@ -111,9 +111,8 @@ namespace Wuyuan.Game
         Level Lv(int i) { return app.Pack.Levels[i]; }
 
         // 顶栏
-        readonly Button[] mapBtns = new Button[5];
-        readonly Image[] mapBtnImg = new Image[5];
-        readonly Text[] mapBtnText = new Text[5];
+        readonly Image[] navLock = new Image[5];     // 盖在未解锁地图图标上的暗层
+        readonly Image[] navCur = new Image[5];      // 当前所看地图图标后面的金色底
         Image btnAllImg, btnCurImg;
 
         // 地图
@@ -200,10 +199,12 @@ namespace Wuyuan.Game
 
         void Build()
         {
-            UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
+            Image bg = UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
+            Sprite bgArt = UIKit.LoadSprite("UI/Map/bg_main");
+            if (bgArt != null) { bg.sprite = bgArt; bg.color = Color.white; }
             BuildViewport();
+            BuildLibrary();      // 旧的右侧物件库，第二阶段换成底部横条；先建它，让顶部图标盖在它上面
             BuildBars();
-            BuildLibrary();
             BuildActionButtons();
             BuildDrawer();
         }
@@ -217,7 +218,7 @@ namespace Wuyuan.Game
         {
             viewport = UIKit.Rect(root, "Area_Map", VX, VY, VW, VH);
             var vbg = viewport.gameObject.AddComponent<Image>();
-            vbg.color = UIKit.Bg;
+            vbg.color = new Color(0, 0, 0, 0);
             vbg.raycastTarget = false;
             viewport.gameObject.AddComponent<RectMask2D>();
 
@@ -359,37 +360,73 @@ namespace Wuyuan.Game
 
         void BuildBars()
         {
-            UIKit.Box(root, "Panel_TopBar", 0, 0, 1920, 90, UIKit.TopBar, true);
-            UIKit.Btn(root, "Btn_Back", "←", 14, 21, 45, 45, UIKit.C(0xAAAAAA), OnBack, 32);
+            // ---- 左上：设置菜单 Panel_SettingsMenu (32,39) 420×86 ----
+            RectTransform menu = UIKit.Rect(root, "Panel_SettingsMenu", 32, 39, 420, 86);
+            Image menuArt = UIKit.Box(menu, "Img_Menu", 0, 0, 420, 86, Color.white);
+            Sprite menuSp = UIKit.LoadSprite("UI/Map/menu_top_left");
+            if (menuSp != null) menuArt.sprite = menuSp; else menuArt.color = UIKit.C(0xFFFFFF, 0.15f);
 
-            float[] mx = { 446, 597, 748, 899, 1050 };
+            // 图标圆心大约在 48/134/218/305/392；点击区按图标中心各取 80 宽
+            string[] mNames = { "Book", "Playbook", "Recap", "Reset", "Settings" };
+            float[] mCx = { 48f, 134f, 218f, 305f, 392f };
+            UnityEngine.Events.UnityAction[] mAct =
+            {
+                () => BookPopup.Show(app), () => PlaybookPopup.Show(app), () => RecapPopup.Show(app), OnReset, () => SettingsPopup.Show(app)
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                UIKit.Label(menu, "Text_" + mNames[i], mNames[i], mCx[i] - 45f, 64f, 90f, 22, 15, UIKit.C(0xC9CCF2), TextAnchor.UpperCenter, false);
+                HitZone(menu, "Btn_" + mNames[i], mCx[i] - 40f, 0f, 80f, 86f, mAct[i]);
+            }
+
+            // 临时的返回选关按钮（设计稿里没有，等美术/策划定了再换）
+            UIKit.Btn(root, "Btn_Back", "←", 32, 135, 45, 45, UIKit.C(0xAAAAAA), OnBack, 32);
+
+            // ---- 右上：关卡导航 Panel_LevelNavigation (1302,32) 557×93 ----
+            RectTransform nav = UIKit.Rect(root, "Panel_LevelNavigation", 1302, 32, 557, 93);
+            float[] nx = { 0f, 115f, 240f, 360f, 480f };
+            float[] nw = { 74f, 77f, 74f, 72f, 77f };
+            for (int i = 0; i < 5; i++)
+            {
+                navCur[i] = UIKit.Disc(nav, "Cur_" + (i + 1), nx[i] - 4f, 0f, 90f, UIKit.C(0xE8B04A, 0.45f));
+                navCur[i].rectTransform.sizeDelta = new Vector2(nw[i] + 8f, 100f);
+                navCur[i].gameObject.SetActive(false);
+            }
+            Image navArt = UIKit.Box(nav, "Img_Nav", 0, 0, 557, 93, Color.white);
+            Sprite navSp = UIKit.LoadSprite("UI/Map/level_nav");
+            if (navSp != null) navArt.sprite = navSp; else navArt.color = UIKit.C(0xFFFFFF, 0.15f);
             for (int i = 0; i < 5; i++)
             {
                 int idx = i;
-                Button b = UIKit.Btn(root, "Btn_Map" + (i + 1), "地图" + (i + 1), mx[i], 20, 113, 56, UIKit.Light, () => SelectLevel(idx), 24);
-                mapBtns[i] = b;
-                mapBtnImg[i] = b.GetComponent<Image>();
-                mapBtnText[i] = b.GetComponentInChildren<Text>();
+                navLock[i] = UIKit.Box(nav, "Lock_" + (i + 1), nx[i], 0f, nw[i], 93f, UIKit.C(0x12122A, 0.6f));
+                HitZone(nav, "Btn_Map" + (i + 1), nx[i], 0f, nw[i], 93f, () => OnNavClick(idx));
             }
 
-            UIKit.RoundBtn(root, "Btn_Book", "造景\n之书", 1485, 17, 58, UIKit.Light, () => BookPopup.Show(app), 17);
-            UIKit.RoundBtn(root, "Btn_Playbook", "玩法", 1582, 17, 58, UIKit.Light, () => PlaybookPopup.Show(app), 19);
-            UIKit.RoundBtn(root, "Btn_Recap", "剧情\n回放", 1665, 17, 58, UIKit.Light, () => RecapPopup.Show(app), 17);
-            UIKit.RoundBtn(root, "Btn_Reset", "重置", 1752, 17, 58, UIKit.Light, OnReset, 19);
-            UIKit.RoundBtn(root, "Btn_Settings", "设置", 1833, 17, 58, UIKit.Light, () => SettingsPopup.Show(app), 19);
-
-            UIKit.Box(root, "Panel_SubBar", 0, 90, 1455, 46, UIKit.SubBar, true);
-            Button va = UIKit.Btn(root, "Btn_ViewAll", "全局视角", 674, 95, 112, 38, UIKit.Light, OnViewAll, 20);
-            Button vc = UIKit.Btn(root, "Btn_ViewCurrent", "当前关卡", 823, 95, 112, 38, UIKit.Light, OnViewCurrent, 20);
+            // ---- 视角按钮：先用临时按钮，第三阶段换成 Panel_ViewControls ----
+            Button va = UIKit.Btn(root, "Btn_ViewAll", "全局视角", 400, 105, 112, 38, UIKit.Light, OnViewAll, 20);
+            Button vc = UIKit.Btn(root, "Btn_ViewCurrent", "当前关卡", 525, 105, 112, 38, UIKit.Light, OnViewCurrent, 20);
             btnAllImg = va.GetComponent<Image>();
             btnCurImg = vc.GetComponent<Image>();
 
-            UIKit.Btn(root, "Tab_Testimony", "证词\n清单", 0, 142, 53, 56, UIKit.Panel, ToggleDrawer, 18, Color.white);
-            Image comp = UIKit.Disc(root, "Img_Compass", 1377, 138, 64, UIKit.C(0xF0F0F0));
-            UIKit.Label(comp.transform, "N", "N", 0, 2, 64, 24, 18, UIKit.Dark, TextAnchor.MiddleCenter, false);
-            UIKit.Label(comp.transform, "S", "S", 0, 38, 64, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
-            UIKit.Label(comp.transform, "W", "W", 4, 20, 24, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
-            UIKit.Label(comp.transform, "E", "E", 36, 20, 24, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
+            UIKit.Btn(root, "Tab_Testimony", "证词\n清单", 0, 200, 53, 56, UIKit.Panel, ToggleDrawer, 18, Color.white);
+        }
+
+        /// <summary>透明点击区。</summary>
+        static Button HitZone(Transform parent, string name, float x, float y, float w, float h, UnityEngine.Events.UnityAction onClick)
+        {
+            Image img = UIKit.Box(parent, name, x, y, w, h, new Color(1, 1, 1, 0), true);
+            Button b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(onClick);
+            return b;
+        }
+
+        void OnNavClick(int i)
+        {
+            if (i >= app.Pack.Levels.Count) { app.Toast("这一章还没有解锁。", true); return; }
+            SelectLevel(i);
         }
 
         void BuildLibrary()
@@ -585,14 +622,9 @@ namespace Wuyuan.Game
         {
             for (int i = 0; i < 5; i++)
             {
-                bool exists = i < app.Pack.Levels.Count;
-                bool open = exists && i <= S.Cur;
-                mapBtns[i].gameObject.SetActive(exists);   // 数据里没有这一关就不显示按钮（v5.2 目前只有第 1 关）
-                if (!exists) continue;
-                mapBtns[i].interactable = open;
-                string lit = exists && S.IsLit(Lv(i)) ? " ✓" : "";
-                mapBtnText[i].text = "地图" + (i + 1) + lit;
-                mapBtnImg[i].color = open && !viewAll && viewLevel == i ? UIKit.Accent : UIKit.Light;
+                bool open = i < app.Pack.Levels.Count && i <= S.Cur;   // 数据里没有的关卡一律当作未解锁
+                navLock[i].gameObject.SetActive(!open);
+                navCur[i].gameObject.SetActive(open && !viewAll && viewLevel == i);
             }
             btnAllImg.color = viewAll ? UIKit.Accent : UIKit.Light;
             btnCurImg.color = !viewAll && viewLevel == S.Cur ? UIKit.Accent : UIKit.Light;
