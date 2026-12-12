@@ -508,7 +508,9 @@ namespace Wuyuan.Game
 
             comboLayer = UIKit.Rect(root, "Layer_Combos", 0, 0, 1920, 1080);
         }
+
         /// <summary>标签牌：转 90° 之后，左上角放在 (x, y)（和原来竖排标签牌的左上角位置一致）。</summary>
+        void LabelPlate(string name, string res, float x, float y)
         {
             Sprite sp = UIKit.LoadSprite(res);
             if (sp == null) return;
