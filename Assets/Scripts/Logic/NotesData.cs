@@ -84,6 +84,38 @@ namespace Wuyuan.Logic
             new TermWord("俯视", "fushi"),
             new TermWord("一溜", "run"),
             new TermWord("没有别的", "only"),
+            // ---- v5.2 叙事新增（叙事回传文档第 0 节第 7 项）。证词文案改成口语之后，规则词也换了说法 ----
+            new TermWord("竹子后头", "shu"),
+            new TermWord("竹丛背后", "shu"),
+            new TermWord("藤架背后", "shu"),
+            new TermWord("只摆了一处", "only"),
+            new TermWord("只摆好了一处", "only"),
+            new TermWord("什么都看不见了", "end"),
+            new TermWord("彻底黑透了", "end"),
+            new TermWord("隔开一截空地", "kong"),
+            new TermWord("没放东西", "kong"),
+            new TermWord("隔开点距离", "kong"),
+            new TermWord("留着点空当", "kong"),
+        };
+
+        /// <summary>v5.2 的人物札记（叙事 N1、N2）。其余人物（燕时午、刘静、侯封）等叙事交付后再补。</summary>
+        public static readonly List<NoteEntry> PersonsV52 = new List<NoteEntry>
+        {
+            new NoteEntry("赵华", "赵华", "人物", "三十三岁，《冥判新编》的导演。自小与燕泡在同一间阴湿的练功房里挨戒尺，燕成了粉霞艳光里挑大梁的角儿，他却是永远候在侧幕暗影里的B角。早年太想追上前面那道影子，一双腿在日复一日的狠练里废了，从此只能退到台下，替别人调灯光、排走位。他看燕的眼神总是极矛盾的，既有行家撞见绝妙好戏时的痴迷，又压着一口咽了二十年也没化开的冷血。如今唱戏的人在排练散场后挂上了老树枝，他熬红了一双眼坐在这儿核图，倒叫人分不清他是痛惜那身再没人接得住的戏，还是暗暗恼恨那个人连退场都走得这样决绝。"),
+            new NoteEntry("张子笑", "张子笑", "人物", "三十岁，借住园中写书的女作家。低低挽着发，嘴角缀一颗极小却显眼的痣，见谁都先弯起眼睛笑，声气温软，眼底却冷静得像一片浸过井水的薄刃。她住进这座半旧的老园子，本就是为了拾掇旁人家族里发了潮的隐痛，拿去喂她笔下的故事。外人看戏看的是水袖翩跹，她偏喜欢凑到近处，专挑锦缎底下磨破的线头看。昨晚那桩惊动全园的自缢，在她嘴里谈起来轻巧得像一页随时能翻过去的旧稿纸，只是说起藤架后头那道人影时，她捏着烟盒的手指，终归还是收紧了些。"),
+            new NoteEntry("燕时午", "燕时午", "人物", "（人物介绍待补）"),
+            new NoteEntry("刘静", "刘静", "人物", "（人物介绍待补）"),
+            new NoteEntry("侯封", "侯封", "人物", "（人物介绍待补）"),
+        };
+
+        /// <summary>v5.2 的地点札记（叙事 N3、N4；后三处等叙事交付后再补）。</summary>
+        public static readonly List<NoteEntry> PlacesV52 = new List<NoteEntry>
+        {
+            new NoteEntry("L1", "楼廊小院", "地点", "南门月洞门内的第一进窄院。西楼高墙沉沉压下来，北面一溜冰裂纹漏窗幽幽摇摇，像一排半睁半闭、冷静窥照的眼睛。白日里敞着门迎客，只觉曲径通幽；一旦入夜落了门锁、关掉大灯试光，廊下那点微弱的暗灯便把瘦石与丛竹的影子拉得老长，歪歪斜斜地贴在潮湿的白墙上，恍惚间处处都像站着穿水袖的人。"),
+            new NoteEntry("L2", "厅山前院", "地点", "顺东廊往北折过去，便是五峰仙馆的正厅与前院。五座太湖石峰嶙峋地横在院心，似五道灰白冷硬的屏风，把一方庭院切出几条幽深曲折的过道。昨晚排练准备那会儿，管园务账目的姐姐燕时午与老园艺师刘静，就守在那五座石峰后头。"),
+            new NoteEntry("L3", "石林小院", "地点", "廊东边，几个用花窗隔墙分开的小院。（地点介绍待补）"),
+            new NoteEntry("L4", "鸳鸯两院", "地点", "大假山东边，一座分前后两半的厅，南北各一院。（地点介绍待补）"),
+            new NoteEntry("L5", "冠云峰池", "地点", "浣云沼北岸，楼前立着石峰。（地点介绍待补）"),
         };
 
         public static NoteEntry FindTerm(string id)
@@ -97,5 +129,10 @@ namespace Wuyuan.Logic
             foreach (NoteEntry t in Places) if (t.Id == id) return t;
             return null;
         }
+
+        /// <summary>某个数据包用的人物札记：数据包自带的，没有就用 v4 的默认条目。</summary>
+        public static List<NoteEntry> PersonsOf(LevelPack pack) { return pack.PersonNotes ?? Persons; }
+
+        public static List<NoteEntry> PlacesOf(LevelPack pack) { return pack.PlaceNotes ?? Places; }
     }
 }

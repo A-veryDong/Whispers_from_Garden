@@ -191,7 +191,7 @@ namespace Wuyuan.Game
         public void OnShow()
         {
             Level lv = app.Session.CurrentLevel;
-            caption.text = lv.Name + " 开宗";
+            caption.text = lv.Caption ?? (lv.Name + " 开宗");
             intro.text = lv.Intro;
         }
     }
@@ -206,7 +206,7 @@ namespace Wuyuan.Game
             this.app = app;
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
             UIKit.Label(root, "Text_Title", "尾声", 0, 300, 1920, 120, 90, UIKit.Dark, TextAnchor.MiddleCenter);
-            UIKit.Label(root, "Text_Body", "五处景象都已点亮，整晚的故事到这里。\n（尾声内容待补）", 0, 450, 1920, 140, 34, UIKit.C(0x606060), TextAnchor.UpperCenter);
+            UIKit.Label(root, "Text_Body", app.Pack.EndBody ?? "五处景象都已点亮，整晚的故事到这里。\n（尾声内容待补）", 360, 450, 1200, 200, 34, UIKit.C(0x606060), TextAnchor.UpperCenter);
             UIKit.Btn(root, "Btn_Home", "回到首页", 805, 700, 310, 62, UIKit.Dark, () => app.Go(ScreenId.Home), 30, Color.white);
         }
 

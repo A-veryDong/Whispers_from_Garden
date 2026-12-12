@@ -275,7 +275,8 @@ namespace Wuyuan.Game
         {
             RectTransform rt = PopupUtil.Open(app, "Popup_Reward", UIKit.C(0x000000, 0.6f), false);
             PopupUtil.Panel(rt, "Panel_Reward", 415, 225, 1090, 630, UIKit.Panel);
-            string title = res.Ended ? "顺利通关 - 全园景象已经点亮" : "顺利通关 - 前往" + app.Session.CurrentLevel.Name;
+            Level done = app.Pack.Levels[li];
+            string title = done.RewardTitle ?? (res.Ended ? "顺利通关 - 全园景象已经点亮" : "顺利通关 - 前往" + app.Session.CurrentLevel.Name);
             UIKit.Label(rt, "Text_Title", title, 415, 265, 1090, 70, 44, Color.white, TextAnchor.MiddleCenter);
 
             UIKit.Label(rt, "Text_NewItemLabel", "新物件", 500, 390, 300, 40, 32, Color.white);
@@ -290,14 +291,16 @@ namespace Wuyuan.Game
                     x += 125;
                 }
             }
-            else UIKit.Label(rt, "Text_None", "（这一关没有新物件）", 500, 470, 400, 40, 24, UIKit.C(0xD0D0D0));
+            else UIKit.Label(rt, "Text_None", done.RewardEmpty ?? "（这一关没有新物件）", 500, 470, 400, 90, 24, UIKit.C(0xD0D0D0));
 
             UIKit.Label(rt, "Text_NewComboLabel", "新组件", 1010, 390, 300, 40, 32, Color.white);
             float cx = 1010;
             bool any = false;
-            if (res.Advanced)
+            /* 叙事指定了"新组件"就显示指定的；否则显示下一关的新组合 */
+            List<string> rewardCombos = done.RewardCombos ?? (res.Advanced ? app.Session.CurrentLevel.Fresh : null);
+            if (rewardCombos != null)
             {
-                foreach (string id in app.Session.CurrentLevel.Fresh)
+                foreach (string id in rewardCombos)
                 {
                     any = true;
                     ComboDef def = ComboLibrary.ById[id];
@@ -309,8 +312,11 @@ namespace Wuyuan.Game
             }
             if (!any) UIKit.Label(rt, "Text_None", "（暂无）", 1010, 470, 300, 40, 24, UIKit.C(0xD0D0D0));
 
+            if (!string.IsNullOrEmpty(done.RewardNote))
+                UIKit.Label(rt, "Text_Note", done.RewardNote, 500, 610, 920, 100, 24, UIKit.C(0xE8E8E8), TextAnchor.UpperCenter);
+
             GameObject self = rt.gameObject;
-            UIKit.Btn(rt, "Btn_Confirm", "确认", 838, 735, 244, 62, UIKit.Light, () =>
+            UIKit.Btn(rt, "Btn_Confirm", done.RewardConfirm ?? "确认", 788, 735, 344, 62, UIKit.Light, () =>
             {
                 app.ClosePopup(self);
                 onConfirm();
@@ -382,7 +388,8 @@ namespace Wuyuan.Game
             UIKit.Box(rt, "Divider", 466, 186, 3, 748, Color.white);
             UIKit.Btn(rt, "SubTab_Atoms", "物件", 183, 244, 234, 74, subTab == 0 ? UIKit.Accent : UIKit.Light, () => { subTab = 0; Rebuild(app, rt); }, 28);
             UIKit.Btn(rt, "SubTab_Combos", "组合", 183, 385, 234, 74, subTab == 1 ? UIKit.Accent : UIKit.Light, () => { subTab = 1; Rebuild(app, rt); }, 28);
-            Text detail = UIKit.Label(rt, "Text_Detail", "点一件物件看说明。", 508, 880, 1250, 80, 24, Color.white);
+            // 说明文字可能有两段（规则 + 叙事说明），多留一些高度，起点往上提
+            Text detail = UIKit.Label(rt, "Text_Detail", "点一件物件看说明。", 508, 840, 1250, 130, 24, Color.white);
 
             float[] ys = { 203, 394, 571, 765 };
             if (subTab == 0)
@@ -413,7 +420,7 @@ namespace Wuyuan.Game
                     float x = 508 + (i % 8) * 160, y = ys[i / 8];
                     if (app.Session.Unlocked.Contains(def.Id))
                     {
-                        Button b = UIKit.Btn(rt, "Slot_Combo_" + def.Id, null, x, y, 115, 115, UIKit.Light, () => detail.text = def.Name + "：" + def.Rule);
+                        Button b = UIKit.Btn(rt, "Slot_Combo_" + def.Id, null, x, y, 115, 115, UIKit.Light, () => detail.text = def.Name + "：" + def.Rule + (string.IsNullOrEmpty(def.Lore) ? "" : "\n" + def.Lore));
                         Wuyuan.Game.MapScreen.DrawMini(b.transform, app.Session.ComboFootprint(def.Id, 0, false), 10, 10, 20);
                     }
                     else
@@ -443,9 +450,10 @@ namespace Wuyuan.Game
         {
             Text detail = UIKit.Label(rt, "Text_Detail", "点一张卡片看介绍。", 194, 880, 1500, 80, 24, Color.white);
             float[] xs = { 194, 527, 860, 1193, 1526 };
-            for (int i = 0; i < NotesData.Persons.Count; i++)
+            List<NoteEntry> persons = NotesData.PersonsOf(app.Pack);
+            for (int i = 0; i < persons.Count && i < xs.Length; i++)
             {
-                NoteEntry n = NotesData.Persons[i];
+                NoteEntry n = persons[i];
                 bool unlocked = PersonUnlocked(app, n.Id);
                 Color pc = UIKit.Light;
                 Person p = app.Pack.People.FirstOrDefault(x => x.Id == n.Id);
@@ -462,10 +470,11 @@ namespace Wuyuan.Game
             Text detail = UIKit.Label(rt, "Text_Detail", "点一张图看介绍。", 260, 910, 1450, 70, 24, Color.white);
             RectTransform list;
             UIKit.VScroll(rt, "Scroll_Places", 240, 200, 1480, 700, out list);
-            int count = NotesData.Places.Count;
+            List<NoteEntry> places = NotesData.PlacesOf(app.Pack);
+            int count = places.Count;
             for (int i = 0; i < count; i++)
             {
-                NoteEntry n = NotesData.Places[i];
+                NoteEntry n = places[i];
                 bool unlocked = app.Session.Notes.ContainsKey("place") && app.Session.Notes["place"].Contains(n.Id);
                 float x = (i % 2) * 733, y = (i / 2) * 362;
                 Button b = UIKit.Btn(list, "Card_Place_" + n.Id, null, x + 20, y + 15, 672, 314, unlocked ? UIKit.Light : UIKit.PanelDark,

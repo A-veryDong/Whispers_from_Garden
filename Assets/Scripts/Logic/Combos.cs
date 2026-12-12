@@ -49,6 +49,8 @@ namespace Wuyuan.Logic
         /// <summary>v5.2：长边必须贴整段粉墙（峭壁山）。</summary>
         public bool Strict;
         public string Rule;
+        /// <summary>造景之书里规则文字下方的叙事说明（叙事 C 系列）。null 表示还没写。</summary>
+        public string Lore;
 
         public int Size { get { return Cells.Count; } }
 
@@ -103,10 +105,12 @@ namespace Wuyuan.Logic
         public static readonly List<ComboDef> All = new List<ComboDef>
         {
             new ComboDef { Id = "huatai", Name = "花台", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花") },
-                Rule = "长条 2 格：花、花。" },
+                Rule = "长条 2 格：花、花。",
+                Lore = "两丛时令鲜花挨挤着摆在一处，专挑迎门显眼的地方装点门面。老宅大院都讲究这套体面，墙根底下的青苔越是阴湿发暗，面上摆出来的花就越要开得热闹鲜亮。" },
             new ComboDef { Id = "qiangjiao", Name = "墙角竹石", Cells = new List<ComboCell> { Cc(0, 0, "竹"), Cc(0, 1, "石"), Cc(1, 0, "竹") },
                 Walls = new[] { new Off(-1, 0), new Off(0, -1) },
-                Rule = "三格围成一簇（L 形），挤在墙角：拐角那格是竹，两面贴墙；另外两格一竹一石。" },
+                Rule = "三格围成一簇（L 形），挤在墙角：拐角那格是竹，两面贴墙；另外两格一竹一石。",
+                Lore = "一块嶙峋瘦石配两丛青竹，塞进两堵白墙夹出的死角里。白天看是江南造园留白的雅意，一到夜里试灯幽幽一晃，竹叶如发，瘦石如骨，远远望过去，活像个面壁而立、迟迟不肯转过身来的人。" },
             new ComboDef { Id = "tingqian", Name = "厅前山台", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花"), Cc(1, 1, "石"), Cc(1, 2, "石") },
                 Face = new Off(-1, 0),
                 Rule = "Z 形 4 格：两格花在前、两格石在后；花朝着厅，花和厅之间不隔东西。" },

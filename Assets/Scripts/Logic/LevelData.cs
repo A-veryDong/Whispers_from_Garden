@@ -101,6 +101,20 @@ namespace Wuyuan.Logic
         public List<AnswerCell> Answer;
         public List<string> Story;
 
+        // ---- 叙事文字（可选；为 null 时界面用默认写法） ----
+        /// <summary>序幕页下方的地点标题，如"楼廊小院 · 试灯"。null 时用"地点名 开宗"。</summary>
+        public string Caption;
+        /// <summary>通关奖励弹窗标题，如"第一进核清 · 查厅山前院"。null 时用默认写法。</summary>
+        public string RewardTitle;
+        /// <summary>"新物件"栏为空时的文字。</summary>
+        public string RewardEmpty;
+        /// <summary>奖励弹窗确认按钮上的字。</summary>
+        public string RewardConfirm;
+        /// <summary>奖励弹窗里的附言（可选一行）。</summary>
+        public string RewardNote;
+        /// <summary>"新组件"栏固定显示这些组合（id）。null 时显示下一关的新组合。</summary>
+        public List<string> RewardCombos;
+
         // ---- Resolve 之后才有 ----
         public int Index;
         public string Name;
@@ -131,6 +145,12 @@ namespace Wuyuan.Logic
         /// 也可以是没有地图小人的"我""周警官"等，这时 <see cref="FindPerson"/> 返回 null。
         /// </summary>
         public List<StoryLine> Opening = new List<StoryLine>();
+
+        /// <summary>造景之书里的人物、地点条目。为 null 时用 <see cref="NotesData"/> 里 v4 的默认条目。</summary>
+        public List<NoteEntry> PersonNotes;
+        public List<NoteEntry> PlaceNotes;
+        /// <summary>尾声页正文。null 时用默认文字。</summary>
+        public string EndBody;
 
         public Person PersonById(string id) { return People.First(p => p.Id == id); }
 
