@@ -68,7 +68,11 @@ namespace Wuyuan.Logic
         Dictionary<string, int> AvailAt(int li, Dictionary<Pos, string> usedAtoms)
         {
             Dictionary<string, int> av = pack.SupplyBefore(li);
-            foreach (string kind in usedAtoms.Values) av[kind] = (av.ContainsKey(kind) ? av[kind] : 0) - 1;
+            foreach (string kind in usedAtoms.Values)
+            {
+                if (kind == Kinds.Human) continue; // "人"免费，不占库存
+                av[kind] = (av.ContainsKey(kind) ? av[kind] : 0) - 1;
+            }
             return av;
         }
 
@@ -157,13 +161,25 @@ namespace Wuyuan.Logic
 
                 int lines = L.Segs.Count(s => s.Type == SegType.Line);
                 log("  线视 " + lines + " 段，区域 " + L.Segs.Count(s => s.Type == SegType.Area) + " 段，相对 " + L.Segs.Count(s => s.Type == SegType.Adj) + " 段");
-                check(lines <= 2, "线视超过 2 段");
+                check(lines <= E.Rules.MaxLineSegs, "线视超过 " + E.Rules.MaxLineSegs + " 段");
+
+                /* 每个景点的空地格数上限（v5.2：景点越小，证词越能说准） */
+                if (E.Rules.MaxRegionCells > 0)
+                {
+                    foreach (Segment s in L.Segs)
+                    {
+                        if (s.Type != SegType.Area) continue;
+                        int land = s.Cells.Count(q => E.SlotOf(q, L.Part) == Slot.Land);
+                        check(land <= E.Rules.MaxRegionCells, "景点 " + s.RName + " 有 " + land + " 格空地，超过 " + E.Rules.MaxRegionCells + " 格");
+                    }
+                }
 
                 Dictionary<string, int> av = AvailAt(li, std);
                 var need = new Dictionary<string, int>();
                 foreach (AnswerCell a in L.Answer) need[a.Kind] = (need.ContainsKey(a.Kind) ? need[a.Kind] : 0) + 1;
                 foreach (var kv in need)
                 {
+                    if (kv.Key == Kinds.Human) continue; // 免费
                     int have;
                     av.TryGetValue(kv.Key, out have);
                     check(have >= kv.Value, kv.Key + " 不够：需要 " + kv.Value + "，只有 " + have);
@@ -177,6 +193,13 @@ namespace Wuyuan.Logic
                 cur.LocalSolutions = loc.Sols.Count;
                 log("  本关单看：" + (cur.LocalCapped ? "≥6" : loc.Sols.Count.ToString()) + " 种摆法（搜索 " + loc.Nodes + " 个节点）");
                 check(loc.Sols.Count >= 1, "本关单看无解");
+                /* 只有一种摆法时，它必须就是标准答案（防止数据录错、解唯一却不是设计的那个） */
+                if (loc.Sols.Count == 1)
+                {
+                    Dictionary<Pos, string> only = loc.Sols[0];
+                    bool same = only.Count == L.AnswerAtoms.Count && L.AnswerAtoms.All(kv => only.ContainsKey(kv.Key) && only[kv.Key] == kv.Value);
+                    check(same, "本关唯一的摆法和标准答案不一致");
+                }
                 if (loc.Sols.Count > 1)
                     for (int i = 0; i < Math.Min(3, loc.Sols.Count); i++)
                     {

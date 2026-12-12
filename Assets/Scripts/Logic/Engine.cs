@@ -183,7 +183,7 @@ namespace Wuyuan.Logic
         }
 
         /// <summary>轮廓词是否匹配这个高度。v4 按高度精确匹配；v5.2 的"人影"= 中或高（h≥2）。</summary>
-        bool SilhouetteMatch(int hc, int h) { return Rules.UnifiedSilhouette ? h >= hc : h == hc; }
+        public bool SilhouetteMatch(int hc, int h) { return Rules.UnifiedSilhouette ? h >= hc : h == hc; }
 
         bool MatchDesc(string k, string kind, int h, bool sil)
         {

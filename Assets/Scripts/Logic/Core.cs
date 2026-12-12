@@ -165,6 +165,10 @@ namespace Wuyuan.Logic
         public bool PreferFewerSingles;
         /// <summary>点亮要求本关恰好放了一个"人"。</summary>
         public bool RequireOneHuman;
+        /// <summary>校验：每关线视证词的段数上限。v4 是 2，v5.2 是 3（因为证词有固定物当刻度）。</summary>
+        public int MaxLineSegs = 2;
+        /// <summary>校验：每个景点（非地标）里空地的格数上限。0 表示不检查（v4）。</summary>
+        public int MaxRegionCells;
 
         /// <summary>v5.2 的规则：只旋转，不镜像；以上四个开关全开。</summary>
         public static RuleSet V52()
@@ -179,6 +183,8 @@ namespace Wuyuan.Logic
                 StrictQiaobi = true,
                 PreferFewerSingles = true,
                 RequireOneHuman = true,
+                MaxLineSegs = 3,
+                MaxRegionCells = 8,
             };
         }
 
@@ -212,6 +218,8 @@ namespace Wuyuan.Logic
                 StrictQiaobi = StrictQiaobi,
                 PreferFewerSingles = PreferFewerSingles,
                 RequireOneHuman = RequireOneHuman,
+                MaxLineSegs = MaxLineSegs,
+                MaxRegionCells = MaxRegionCells,
             };
         }
 

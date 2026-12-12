@@ -82,7 +82,7 @@ namespace Wuyuan.Logic
                 else
                 {
                     int hc = Kinds.SilhouetteHeight(d);
-                    List<string> kinds = hc > 0 ? L.Atoms.Where(a => Kinds.Get(a).H == hc).ToList() : new List<string> { d };
+                    List<string> kinds = hc > 0 ? L.Atoms.Where(a => E.SilhouetteMatch(hc, Kinds.Get(a).H)).ToList() : new List<string> { d };
                     foreach (Pos k in st.Cells)
                         foreach (string kind in kinds)
                             if (okKind(k, kind))
@@ -209,6 +209,12 @@ namespace Wuyuan.Logic
             {
                 foreach (var kv in Cnt)
                 {
+                    /* "人"免费、不在库存里；点亮要求最后只留一个，搜索时多于一个的分支直接剪掉 */
+                    if (kv.Key == Kinds.Human)
+                    {
+                        if (E.Rules.RequireOneHuman && kv.Value > 1) return false;
+                        continue;
+                    }
                     int have;
                     Avail.TryGetValue(kv.Key, out have);
                     if (kv.Value > have) return false;
@@ -225,7 +231,8 @@ namespace Wuyuan.Logic
             {
                 LevelCheck chk = E.CheckLevel(L, Atoms, Vis, Shown);
                 bool ok = (chk.Unsaid.Count == 0 || !E.Rules.RequireAllMentioned)
-                    && ((chk.R1 && chk.R2) || !E.Rules.GardenRules);
+                    && ((chk.R1 && chk.R2) || !E.Rules.GardenRules)
+                    && (!E.Rules.RequireOneHuman || chk.Humans == 1);
                 if (ok)
                     for (int i = 0; i < chk.Segs.Count; i++)
                         if (Shown[i] && chk.Segs[i].Result != EvalResult.Ok) { ok = false; break; }
