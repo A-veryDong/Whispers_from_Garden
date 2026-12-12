@@ -485,6 +485,10 @@ namespace Wuyuan.Game
             Sprite panelSp = UIKit.LoadSprite("UI/Library/panel");
             if (panelSp != null) panel.sprite = panelSp; else panel.color = UIKit.C(0x1C1C2E);
 
+            // 底板图里原来画的竖排标签已经抹掉了；用单独的标签牌（label_limited / label_combo）转 90° 横着放
+            LabelPlate("Img_LabelLimited", "UI/Library/label_limited", 171f, 957f);
+            LabelPlate("Img_LabelPresets", "UI/Library/label_combo", 1324f, 957f);
+
             /* 素材格先全部建好，位置、图和数量在 RefreshLibrary 里按本关可用的素材定 */
             for (int i = 0; i < SlotCount; i++)
             {
@@ -504,6 +508,19 @@ namespace Wuyuan.Game
 
             comboLayer = UIKit.Rect(root, "Layer_Combos", 0, 0, 1920, 1080);
         }
+        void LabelPlate(string name, string res, float cx, float cy)
+        {
+            Sprite sp = UIKit.LoadSprite(res);
+            if (sp == null) return;
+            Image img = UIKit.Box(root, name, 0, 0, 33f, 108f, Color.white);
+            img.sprite = sp;
+            RectTransform rt = img.rectTransform;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(cx, -cy);
+            rt.localRotation = Quaternion.Euler(0f, 0f, 90f);   // 逆时针转 90°，竖排的字就变成横排
+            rt.localScale = new Vector3(0.85f, 0.85f, 1f);
+        }
+
         void BuildActionButtons()
         {
             btnRemove = UIKit.RoundBtn(root, "Btn_Remove", "✕", 0, 0, 44, UIKit.Light, OnRemoveAction, 26);
@@ -649,14 +666,16 @@ namespace Wuyuan.Game
                     bool seen = cell.Parts.Any(p => p <= S.Cur);
                     bool hasBase = cell.Parts.Any(p => partHasBase[p]);
                     Color col = !seen ? Palette.Fog : hasBase ? new Color(0, 0, 0, 0) : Palette.Cell(cell.Sym);
-                    if (seen && holding)
+                    bool inView = viewAll || cell.Parts.Contains(part);   // 别的关的格子不画，免得从底图透明边缘露出来（橙色描边）
+                    if (!inView) col = new Color(0, 0, 0, 0);
+                    if (seen && holding && inView)
                     {
                         Slot sl = E.SlotOf(r, c, part);
                         if (sl != Slot.None && !S.Atoms.ContainsKey(new Pos(r, c)))
                             col = hasBase ? UIKit.C(0x6FCF6F, 0.35f) : Color.Lerp(col, UIKit.C(0x6FCF6F), 0.28f);
                     }
                     img.color = col;
-                    if (cellTxt[r, c] != null) cellTxt[r, c].enabled = seen && !hasBase;
+                    if (cellTxt[r, c] != null) cellTxt[r, c].enabled = seen && !hasBase && inView;
                 }
             foreach (var kv in presetMarks)
                 kv.Key.SetActive(!kv.Value.Parts.Any(p => partHasBase[p]));
@@ -827,7 +846,7 @@ namespace Wuyuan.Game
             if (lv.Atoms.Contains(Kinds.Human)) kinds.Add(Kinds.Human);
 
             /* 素材格：每格 109×101，间距 127，整排以 x=684（横条里素材区的中线）为中心，y=907 */
-            float startX = 29f + 684f - (127f * kinds.Count - 18f) / 2f;
+            float startX = Mathf.Max(235f, 29f + 684f - (127f * kinds.Count - 18f) / 2f);   // 左边让出标签牌的位置
             for (int i = 0; i < SlotCount; i++)
             {
                 bool used = i < kinds.Count;
@@ -1448,12 +1467,18 @@ namespace Wuyuan.Game
             // 先量正文要几行，再决定气泡加长多少
             RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, 300);
             bubble = b.gameObject;
-            Text probe = UIKit.Label(b, "Text_Body", body, 19, 53, 290, 3000, 15, UIKit.C(0x3A3347));
-            probe.lineSpacing = 1.2f;
+            // 正文起点比设计稿略靠下（第一行别碰到名字）。行距按字体实际行高换算成正好 22 像素，最后两行才会落在底图的两条横线上
+            const float TextTop = 57f;
+            Text probe = UIKit.Label(b, "Text_Body", body, 19, TextTop, 290, 3000, 15, UIKit.C(0x3A3347));
             probe.supportRichText = true;
-            int lines = Mathf.Max(2, Mathf.CeilToInt(PopupUtil.TextHeight(probe) / LineH));
+            probe.lineSpacing = 1f;
+            float h1 = PopupUtil.TextHeight(probe);
+            int n = probe.cachedTextGeneratorForLayout.lineCount;
+            if (n <= 0) n = Mathf.Max(1, Mathf.RoundToInt(h1 / 18f));
+            probe.lineSpacing = Mathf.Max(0.6f, LineH / (h1 / n));
+            int lines = Mathf.Max(2, n);
             float extra = (lines - 2) * LineH;
-            UIKit.SetRect(probe.rectTransform, 19, 53, 290, lines * LineH + 4);
+            UIKit.SetRect(probe.rectTransform, 19, TextTop, 290, lines * LineH + 4);
 
             // 底图三段
             Texture2D tex = Resources.Load<Texture2D>(ok ? "UI/Map/bubble_ok" : "UI/Map/bubble_no");

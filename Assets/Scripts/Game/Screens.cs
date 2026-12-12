@@ -92,24 +92,66 @@ namespace Wuyuan.Game
         /// <summary>没有地图小人的说话人（"我""周警官"等）的占位头像色。美术补了头像之后换成图。</summary>
         static readonly Color NoPersonColor = new Color(0.55f, 0.55f, 0.6f, 1f);
 
+        Sprite portraitZhang;
+
+        /// <summary>
+        /// 开场对话页，按 Figma「对话」：深色底（原型里是主界面截图压暗，这里没有过场视频，先用纯色代替）、
+        /// 左边立绘、底部大对话框、左上返回、右上跳过。只有张子笑有立绘，其他说话人先用色块代替。
+        /// </summary>
         public AnimScreen(GameApp app, RectTransform root)
         {
             this.app = app;
-            UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
-            UIKit.Label(root, "Text_VideoHolder", "(Cutscene video placeholder)", 0, 300, 1920, 60, 36, UIKit.C(0x9A9A9A), TextAnchor.MiddleCenter);
+            UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.C(0x15121F), true);
+            portraitZhang = UIKit.LoadSprite("UI/Dialogue/portrait_zhang");
+            portrait = UIKit.Box(root, "Img_Portrait", 237, 151, 394, 929, Color.white);
 
-            Image panel = UIKit.Box(root, "Panel_Dialogue", 0, 703, 1920, 377, UIKit.Dark, true);
+            Image panel = UIKit.Box(root, "Panel_Dialogue", 19, 661, 1877, 380, Color.white, true);
+            Sprite boxSp = UIKit.LoadSprite("UI/Dialogue/box");
+            if (boxSp != null) panel.sprite = boxSp; else panel.color = UIKit.Dark;
             var b = panel.gameObject.AddComponent<Button>();
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => clicked = true);
-            bodyText = UIKit.Label(panel.transform, "Text_Dialogue", "", 300, 60, 1400, 260, 38, Color.white);
 
-            Image bar = UIKit.Box(root, "Img_NameBar", 215, 613, 400, 90, UIKit.Panel);
-            nameText = UIKit.Label(bar.transform, "Text_Name", "Name", 0, 0, 400, 90, 34, Color.white, TextAnchor.MiddleCenter);
-            portrait = UIKit.Box(root, "Img_Portrait", 19, 499, 225, 524, UIKit.Panel);
+            Image bar = UIKit.Box(root, "Img_NameBar", 24, 593, 674, 142, Color.white);
+            Sprite barSp = UIKit.LoadSprite("UI/Dialogue/namebar");
+            if (barSp != null) bar.sprite = barSp; else bar.color = UIKit.Panel;
+            nameText = UIKit.Label(root, "Text_Name", "", 152, 622, 420, 50, 34, Color.white, TextAnchor.MiddleLeft, false);
 
-            UIKit.Btn(root, "Btn_Back", "←", 67, 63, 67, 75, UIKit.C(0xAAAAAA), () => { Stop(); app.Go(ScreenId.Home); }, 40);
-            UIKit.Btn(root, "Btn_Skip", "Skip", 1526, 70, 350, 62, UIKit.Dark, Finish, 30, Color.white);
+            bodyText = UIKit.Label(root, "Text_Dialogue", "", 155, 735, 1580, 270, 28, UIKit.C(0xF0D6F5));
+            bodyText.lineSpacing = 1.3f;
+
+            Sprite btnSp = UIKit.LoadSprite("UI/Dialogue/btn_back");
+            ShapeButton(root, "Btn_Back", btnSp, 32, 33, "Back", () => { Stop(); app.Go(ScreenId.Home); });
+            ShapeButton(root, "Btn_Skip", btnSp, 1764, 33, "Skip", Finish);
+        }
+
+        static void ShapeButton(RectTransform root, string name, Sprite sp, float x, float y, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            Image img = UIKit.Box(root, name, x, y, 130, 46, Color.white, true);
+            if (sp != null) img.sprite = sp; else img.color = UIKit.C(0x3A3558);
+            Button bt = UIKit.MakeButton(img);
+            bt.onClick.AddListener(onClick);
+            UIKit.Label(img.transform, "Text", label, 0, 0, 130, 46, 22, Color.white, TextAnchor.MiddleCenter, false);
+        }
+
+        /// <summary>张子笑有立绘；其他人用色块占位（人物表里的颜色，没有的用灰色）。</summary>
+        void ShowPortrait(string speaker)
+        {
+            Person who = app.Pack.FindPerson(speaker);
+            if (who != null && who.Id == "张子笑" && portraitZhang != null)
+            {
+                portrait.sprite = portraitZhang;
+                portrait.color = Color.white;
+                UIKit.SetRect(portrait.rectTransform, 237, 151, 394, 929);
+            }
+            else
+            {
+                portrait.sprite = null;
+                Color c = who != null ? ParseColor(who.Color) : NoPersonColor;
+                c.a = 0.9f;
+                portrait.color = c;
+                UIKit.SetRect(portrait.rectTransform, 250, 330, 360, 750);
+            }
         }
 
         public void OnShow()
@@ -138,8 +180,7 @@ namespace Wuyuan.Game
             foreach (StoryLine line in script)
             {
                 nameText.text = line.Speaker;
-                Person who = app.Pack.FindPerson(line.Speaker);
-                portrait.color = who != null ? ParseColor(who.Color) : NoPersonColor;
+                ShowPortrait(line.Speaker);
                 bodyText.text = "";
                 clicked = false;
                 float t = 0f;
