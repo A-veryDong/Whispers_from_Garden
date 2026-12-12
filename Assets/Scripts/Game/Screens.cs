@@ -132,7 +132,7 @@ namespace Wuyuan.Game
             ShapeButton(root, "Btn_Skip", btnSp, 1764, 33, "Skip", Finish);
         }
 
-        static void ShapeButton(RectTransform root, string name, Sprite sp, float x, float y, string label, UnityEngine.Events.UnityAction onClick)
+        internal static void ShapeButton(RectTransform root, string name, Sprite sp, float x, float y, string label, UnityEngine.Events.UnityAction onClick)
         {
             Image img = UIKit.Box(root, name, x, y, 130, 46, Color.white, true);
             if (sp != null) img.sprite = sp; else img.color = UIKit.C(0x3A3558);

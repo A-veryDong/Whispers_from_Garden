@@ -220,13 +220,25 @@ namespace Wuyuan.Game
                 onDone();
             };
 
-            Image bar = UIKit.Box(rt, "Panel_Dialogue", 0, 811, 1920, 269, UIKit.C(0xA8A5A6), true);
-            UIKit.Box(rt, "Img_NameBar", 256, 734, 294, 77, UIKit.C(0xA8A5A6));
-            nameText = UIKit.Label(rt, "Text_Name", "", 256, 734, 294, 77, 32, UIKit.Dark, TextAnchor.MiddleCenter);
-            portrait = UIKit.Disc(rt, "Img_Portrait_Head", 96, 499, 100, UIKit.C(0x707070));
-            UIKit.Box(rt, "Img_Portrait_Body", 26, 620, 240, 191, UIKit.C(0x707070));
-            bodyText = UIKit.Label(rt, "Text_Dialogue", "", 320, 850, 1450, 180, 34, UIKit.Dark);
-            UIKit.Label(rt, "Text_Hint", "Click to continue ▸", 1550, 1030, 320, 36, 22, UIKit.C(0x505050), TextAnchor.MiddleRight);
+            // 和开场对话同一套美术：立绘在左，底部大对话框，名字条，右上 Skip。地图在后面压暗
+            var portraits = new Dictionary<string, Sprite>
+            {
+                { "Zhang Zixiao", UIKit.LoadSprite("UI/Dialogue/portrait_zhang") },
+                { "Zhao Hua", UIKit.LoadSprite("UI/Dialogue/portrait_zhao") },
+            };
+            UIKit.Box(rt, "Img_Mask", 0, 0, 1920, 1080, UIKit.C(0x1A1A22, 0.55f));
+            portrait = UIKit.Box(rt, "Img_Portrait", 237, 151, 394, 929, Color.white);
+            portrait.enabled = false;
+
+            Image bar = UIKit.Box(rt, "Panel_Dialogue", 19, 661, 1877, 380, Color.white, true);
+            Sprite boxSp = UIKit.LoadSprite("UI/Dialogue/box");
+            if (boxSp != null) bar.sprite = boxSp; else bar.color = UIKit.Dark;
+            Image nameBar = UIKit.Box(rt, "Img_NameBar", 24, 593, 674, 142, Color.white);
+            Sprite barSp = UIKit.LoadSprite("UI/Dialogue/namebar");
+            if (barSp != null) nameBar.sprite = barSp; else nameBar.color = UIKit.Panel;
+            nameText = UIKit.Label(rt, "Text_Name", "", 152, 622, 420, 50, 34, Color.white, TextAnchor.MiddleLeft, false);
+            bodyText = UIKit.Label(rt, "Text_Dialogue", "", 155, 735, 1580, 270, 28, UIKit.C(0xF0D6F5));
+            bodyText.lineSpacing = 1.3f;
 
             Action next = null;
             IEnumerator Type()
@@ -255,9 +267,17 @@ namespace Wuyuan.Game
                 if (index >= lines.Count) { finish(); return; }
                 StoryLine l = lines[index++];
                 nameText.text = l.Speaker;
-                Person p = app.Pack.People.FirstOrDefault(x => x.Id == l.Speaker);
-                Color pc;
-                portrait.color = p != null && ColorUtility.TryParseHtmlString(p.Color, out pc) ? pc : UIKit.C(0x707070);
+                Sprite psp;
+                if (portraits.TryGetValue(l.Speaker, out psp) && psp != null)
+                {
+                    float ph = l.Speaker == "Zhang Zixiao" ? 929f : 1040f;   // 和开场对话一样：脚底不动
+                    float pw = ph * psp.rect.width / psp.rect.height;
+                    portrait.enabled = true;
+                    portrait.sprite = psp;
+                    portrait.color = Color.white;
+                    UIKit.SetRect(portrait.rectTransform, 434f - pw / 2f, 1080f - ph, pw, ph);
+                }
+                else portrait.enabled = false;   // "Me" 没有立绘
                 full = l.Text;
                 bodyText.text = "";
                 co = app.StartCoroutine(Type());
@@ -267,12 +287,12 @@ namespace Wuyuan.Game
             click.transition = Selectable.Transition.None;
             click.onClick.AddListener(() => next());
             // 点上半屏也能继续
-            Image upper = UIKit.Box(rt, "ClickArea", 0, 0, 1920, 811, new Color(0, 0, 0, 0), true);
+            Image upper = UIKit.Box(rt, "ClickArea", 0, 0, 1920, 661, new Color(0, 0, 0, 0), true);
             var ub = upper.gameObject.AddComponent<Button>();
             ub.transition = Selectable.Transition.None;
             ub.onClick.AddListener(() => next());
 
-            UIKit.Btn(rt, "Btn_Skip", "Skip", 1542, 53, 350, 62, UIKit.Dark, () => finish(), 30, Color.white);
+            AnimScreen.ShapeButton(rt, "Btn_Skip", UIKit.LoadSprite("UI/Dialogue/btn_back"), 1764, 33, "Skip", () => finish());
             next();
         }
     }
