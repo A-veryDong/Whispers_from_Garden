@@ -6,15 +6,50 @@ using Wuyuan.Logic;
 
 namespace Wuyuan.Game
 {
-    /// <summary>首页：继续游戏、重新开始、设置。位置按 HOME.png。</summary>
+    /// <summary>
+    /// 首页：开始（重新开始）、继续、设置。
+    /// 有美术图（Resources/UI/Home/）就用美术版；缺图时退回灰色色块草稿，位置按 HOME.png。
+    /// </summary>
     public sealed class HomeScreen
     {
         readonly GameApp app;
         Button btnContinue;
+        Image continueImg;
 
         public HomeScreen(GameApp app, RectTransform root)
         {
             this.app = app;
+            if (!BuildArt(root)) BuildDraft(root);
+        }
+
+        /// <summary>
+        /// 美术版。位置来自 page1-cover-relative.csv（1920×1080 画板）：两个按钮在 (133,752) 和 (133,855)，221×68.31，间距 103。
+        /// "开始"按钮 CSV 里没有单独一行（和画板同名），按间距 103 推算在 (133,649)——这是推算，等美术确认。
+        /// 底图自带标题和标语，所以不再画标题块和简介。底图 3840×2217，上下各有 28、29 像素透明边，裁掉后是 3840×2160。
+        /// 按钮图上自带英文（Start Game / Continue / Settings），不是程序写的字。
+        /// </summary>
+        bool BuildArt(RectTransform root)
+        {
+            Sprite bg = UIKit.LoadSpriteTrimmed("UI/Home/cover_bg", 3840, 2217, 28, 29);
+            Sprite start = UIKit.LoadSprite("UI/Home/btn_start");
+            Sprite cont = UIKit.LoadSprite("UI/Home/btn_continue");
+            Sprite sett = UIKit.LoadSprite("UI/Home/btn_settings");
+            if (bg == null || start == null || cont == null || sett == null) return false;
+
+            Image bgImg = UIKit.Box(root, "Img_Background", 0, 0, 1920, 1080, Color.white, true);
+            bgImg.sprite = bg;
+
+            const float bx = 133f, bw = 221f, bh = 68.31f;
+            UIKit.ArtBtn(root, "Btn_Restart", start, UIKit.LoadSprite("UI/Home/btn_start_pressed"), bx, 649f, bw, bh, () => app.StartNewGame());
+            btnContinue = UIKit.ArtBtn(root, "Btn_Continue", cont, UIKit.LoadSprite("UI/Home/btn_continue_pressed"), bx, 752f, bw, bh, OnContinue);
+            continueImg = btnContinue.GetComponent<Image>();
+            UIKit.ArtBtn(root, "Btn_Settings", sett, UIKit.LoadSprite("UI/Home/btn_settings_pressed"), bx, 855f, bw, bh, () => SettingsPopup.Show(app));
+            return true;
+        }
+
+        /// <summary>灰色色块草稿（没有美术图时用）。</summary>
+        void BuildDraft(RectTransform root)
+        {
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
 
             Image t1 = UIKit.Box(root, "Img_TitleBlock1", 1195, 145, 253, 537, UIKit.Panel);
@@ -38,6 +73,8 @@ namespace Wuyuan.Game
         public void OnShow()
         {
             btnContinue.interactable = SaveStore.Has;
+            // 美术没有给"继续"的禁用态图，没有存档时先把按钮压暗
+            if (continueImg != null) continueImg.color = SaveStore.Has ? Color.white : new Color(1f, 1f, 1f, 0.45f);
         }
     }
 

@@ -1,9 +1,25 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Wuyuan.Game
 {
+    /// <summary>
+    /// 图片按钮的"按下"效果：按下时显示一张更大的"点击"图（带光晕，比平常的图大一圈），松开或移开就隐藏。
+    /// 美术的"开始-点击.png"是 273×101，平常的"开始.png"是 221×69，所以不能直接换图，要叠在上面。
+    /// </summary>
+    public sealed class PressOverlay : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+    {
+        public GameObject Overlay;
+        void Show(bool on) { if (Overlay != null && Overlay.activeSelf != on) Overlay.SetActive(on); }
+        public void OnPointerDown(PointerEventData e) { Show(true); }
+        public void OnPointerUp(PointerEventData e) { Show(false); }
+        public void OnPointerExit(PointerEventData e) { Show(false); }
+        void OnDisable() { Show(false); }
+    }
+
     /// <summary>
     /// 搭界面用的小工具。所有坐标都是 1920×1080 参考分辨率下的像素，
     /// 以父级左上角为原点，X 向右、Y 向下，和 Figma 面板里的 X、Y 一致。
@@ -210,6 +226,61 @@ namespace Wuyuan.Game
             Button b = MakeButton(img);
             if (onClick != null) b.onClick.AddListener(onClick);
             if (!string.IsNullOrEmpty(label)) Label(img.transform, "Text", label, 0, 0, d, d, size, Dark, TextAnchor.MiddleCenter);
+            return b;
+        }
+
+        // ------------------------------------------------------------------
+        // 美术图片
+        // ------------------------------------------------------------------
+
+        static readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
+
+        /// <summary>从 Resources 读一张图做成 Sprite。图不存在返回 null，调用者据此退回色块占位。</summary>
+        public static Sprite LoadSprite(string resPath)
+        {
+            return LoadSpriteTrimmed(resPath, 0, 0, 0, 0);
+        }
+
+        /// <summary>
+        /// 读图并裁掉上下的透明边。srcW、srcH 是原图的像素尺寸，trimTop、trimBottom 是原图上下要裁掉的行数。
+        /// 导入时图可能被缩小（最大尺寸限制），所以按比例换算。
+        /// </summary>
+        public static Sprite LoadSpriteTrimmed(string resPath, int srcW, int srcH, int trimTop, int trimBottom)
+        {
+            Sprite s;
+            if (spriteCache.TryGetValue(resPath, out s)) return s;
+            var tex = Resources.Load<Texture2D>(resPath);
+            if (tex == null) { spriteCache[resPath] = null; return null; }
+            Rect rect = new Rect(0, 0, tex.width, tex.height);
+            if (srcW > 0 && srcH > 0 && (trimTop > 0 || trimBottom > 0))
+            {
+                float sy = tex.height / (float)srcH;
+                rect = new Rect(0, trimBottom * sy, tex.width, (srcH - trimTop - trimBottom) * sy);
+            }
+            s = Sprite.Create(tex, rect, new Vector2(0.5f, 0.5f), 100f);
+            spriteCache[resPath] = s;
+            return s;
+        }
+
+        /// <summary>图片按钮：平常显示 normal；按下时叠一张 pressed（比 normal 大一圈，按比例换算）。</summary>
+        public static Button ArtBtn(Transform parent, string name, Sprite normal, Sprite pressed, float x, float y, float w, float h, UnityAction onClick)
+        {
+            Image img = Box(parent, name, x, y, w, h, Color.white, true);
+            img.sprite = normal;
+            Button b = img.gameObject.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            b.targetGraphic = img;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            if (onClick != null) b.onClick.AddListener(onClick);
+            if (pressed != null)
+            {
+                float k = w / normal.rect.width;
+                float pw = pressed.rect.width * k, ph = pressed.rect.height * k;
+                Image ov = Box(img.transform, "Pressed", (w - pw) / 2f, (h - ph) / 2f, pw, ph, Color.white, false);
+                ov.sprite = pressed;
+                ov.gameObject.SetActive(false);
+                img.gameObject.AddComponent<PressOverlay>().Overlay = ov.gameObject;
+            }
             return b;
         }
 
