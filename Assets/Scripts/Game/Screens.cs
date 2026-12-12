@@ -53,9 +53,9 @@ namespace Wuyuan.Game
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
 
             Image t1 = UIKit.Box(root, "Img_TitleBlock1", 1195, 145, 253, 537, UIKit.Panel);
-            UIKit.Label(t1.transform, "Text", "雾\n园", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
+            UIKit.Label(t1.transform, "Text", "囚\n於", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
             Image t2 = UIKit.Box(root, "Img_TitleBlock2", 1479, 241, 253, 537, UIKit.Panel);
-            UIKit.Label(t2.transform, "Text", "残\n像", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
+            UIKit.Label(t2.transform, "Text", "折\n末", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
 
             UIKit.Label(root, "Text_IntroLabel", "简介", 1118, 832, 90, 44, 32, Color.black);
             UIKit.Label(root, "Text_IntroBody", "（简介文案待填写）", 1195, 838, 537, 132, 26, UIKit.Dark);

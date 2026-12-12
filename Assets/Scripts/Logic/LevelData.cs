@@ -152,6 +152,12 @@ namespace Wuyuan.Logic
         /// <summary>尾声页正文。null 时用默认文字。</summary>
         public string EndBody;
 
+        /// <summary>
+        /// 数据包的内容还不完整（后面还有没做的关）。为 true 时，通关最后一关不算整个游戏结束：
+        /// 奖励确认后回到关卡页，后面的章节显示为锁定；之后还能回去看这一关。
+        /// </summary>
+        public bool Partial;
+
         public Person PersonById(string id) { return People.First(p => p.Id == id); }
 
         /// <summary>按 Id 找人物，找不到返回 null（开场对话的说话人可能不在人物表里）。</summary>

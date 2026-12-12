@@ -420,7 +420,7 @@ namespace Wuyuan.Logic
                 res.Advanced = true;
                 SyncSegMemory();
             }
-            else if (Lit.Count >= Pack.Levels.Count)
+            else if (Lit.Count >= Pack.Levels.Count && !Pack.Partial)
             {
                 Ended = true;
                 res.Ended = true;

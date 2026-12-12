@@ -188,7 +188,8 @@ namespace Wuyuan.Logic
             // 造景之书里的人物、地点札记（N1~N4）
             pack.PersonNotes = NotesData.PersonsV52;
             pack.PlaceNotes = NotesData.PlacesV52;
-            pack.EndBody = "楼廊小院当时的情形已经对清。后面的院落还没有测绘完，下一版继续。（尾声待补）";
+            // 目前只做了第一关：通关后回到关卡页，后面的章节锁定（不进尾声）
+            pack.Partial = true;
 
             pack.Resolve();
             return pack;
