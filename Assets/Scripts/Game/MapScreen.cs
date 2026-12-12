@@ -1248,7 +1248,7 @@ namespace Wuyuan.Game
         void OnBack()
         {
             app.SaveNow();
-            app.Go(ScreenId.Home);
+            app.Go(ScreenId.LevelSelect);   // 返回关卡页（不是首页）
         }
 
         void OnReset()

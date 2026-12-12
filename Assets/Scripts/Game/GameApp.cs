@@ -7,7 +7,7 @@ using Wuyuan.Logic;
 
 namespace Wuyuan.Game
 {
-    public enum ScreenId { Home, Anim, Intro, Map, End }
+    public enum ScreenId { Home, Anim, Intro, Map, End, LevelSelect }
 
     /// <summary>设置：目前只保存状态，没有接音效和震动。</summary>
     public sealed class GameSettings
@@ -105,6 +105,7 @@ namespace Wuyuan.Game
         public IntroScreen Intro;
         public MapScreen Map;
         public EndScreen End;
+        public LevelSelectScreen LevelSelect;
         public ScreenId Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -131,6 +132,7 @@ namespace Wuyuan.Game
             Intro = new IntroScreen(this, Register(ScreenId.Intro));
             Map = new MapScreen(this, Register(ScreenId.Map));
             End = new EndScreen(this, Register(ScreenId.End));
+            LevelSelect = new LevelSelectScreen(this, Register(ScreenId.LevelSelect));
             BuildToast();
             Go(ScreenId.Home);
         }
@@ -188,6 +190,7 @@ namespace Wuyuan.Game
                 case ScreenId.Intro: Intro.OnShow(); break;
                 case ScreenId.Map: Map.OnShow(); break;
                 case ScreenId.End: End.OnShow(); break;
+                case ScreenId.LevelSelect: LevelSelect.OnShow(); break;
             }
         }
 
@@ -206,7 +209,17 @@ namespace Wuyuan.Game
         public void ContinueGame()
         {
             if (!SaveStore.Load(Session)) return;
-            if (Session.Ended) Go(ScreenId.End); else Go(ScreenId.Map);
+            if (Session.Ended) Go(ScreenId.End); else Go(ScreenId.LevelSelect);
+        }
+
+        /// <summary>
+        /// 在关卡页点了一关：这一关的序幕还没看过就先看序幕，看过了直接进地图。
+        /// 目前关卡页每个标记是一"大关"，只有第一章可点，它对应当前正在进行的那一关（Session.Cur）。
+        /// </summary>
+        public void EnterLevel()
+        {
+            if (Session.Ended) { Go(ScreenId.End); return; }
+            if (!Session.IntroSeen.Contains(Session.Cur)) Go(ScreenId.Intro); else Go(ScreenId.Map);
         }
 
         /// <summary>序幕（关卡开场）结束，进入地图。</summary>
@@ -221,9 +234,9 @@ namespace Wuyuan.Game
         public void AfterReward(StoryResult res)
         {
             SaveNow();
+            // 奖励确认之后回关卡页（下一关已解锁），由玩家自己点进去；最后一关则进尾声
             if (res.Ended) Go(ScreenId.End);
-            else if (res.Advanced && !Session.IntroSeen.Contains(Session.Cur)) Go(ScreenId.Intro);
-            else Go(ScreenId.Map);
+            else Go(ScreenId.LevelSelect);
         }
 
         // ------------------------------------------------------------------

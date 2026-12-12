@@ -114,7 +114,7 @@ namespace Wuyuan.Game
         public void OnShow()
         {
             Stop();
-            if (app.Cfg.SkipStory || app.Pack.Opening.Count == 0) { app.Go(ScreenId.Intro); return; }
+            if (app.Cfg.SkipStory || app.Pack.Opening.Count == 0) { app.Go(ScreenId.LevelSelect); return; }
             run = app.StartCoroutine(Run());
         }
 
@@ -127,7 +127,7 @@ namespace Wuyuan.Game
         void Finish()
         {
             Stop();
-            app.Go(ScreenId.Intro);
+            app.Go(ScreenId.LevelSelect);
         }
 
         IEnumerator Run()
@@ -156,7 +156,7 @@ namespace Wuyuan.Game
                 while (wait < 1.6f && !clicked) { wait += Time.unscaledDeltaTime; yield return null; }
             }
             run = null;
-            app.Go(ScreenId.Intro);
+            app.Go(ScreenId.LevelSelect);
         }
 
         static Color ParseColor(string hex)
