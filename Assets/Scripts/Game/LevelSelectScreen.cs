@@ -53,7 +53,7 @@ namespace Wuyuan.Game
         {
             new Vector2(499, 364),    // CSV "选中状态"
             new Vector2(676, 139),    // CSV
-            new Vector2(962, 202),    // CSV 里没有，从参考图量出
+            new Vector2(960, 202),    // 位置表 S16-01（旧 CSV 里没有，我曾从参考图量成 962）
             new Vector2(1154, 295),   // CSV 写的是 154，补回千位
             new Vector2(1370, 392),   // CSV 写的是 370，补回千位
         };

@@ -52,6 +52,10 @@ namespace Wuyuan.Game
         public static void LoadFont()
         {
             if (Font != null) return;
+            /* 设计稿的字体是 Anonymous Pro（纯英文字体，没有汉字）。优先用它；汉字靠 Unity 导入设置里的"回退字体"
+               自动落到 NotoSansSC（见 Editor/FontSetup.cs）。没有 Anonymous Pro 文件就直接用 NotoSansSC。 */
+            Font = Resources.Load<Font>("Fonts/AnonymousPro-Regular");
+            if (Font != null) return;
             Font = Resources.Load<Font>("Fonts/NotoSansSC");
             if (Font == null) Font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Arial" }, 28);
         }

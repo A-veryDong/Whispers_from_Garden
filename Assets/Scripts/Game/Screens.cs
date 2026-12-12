@@ -39,11 +39,12 @@ namespace Wuyuan.Game
             Image bgImg = UIKit.Box(root, "Img_Background", 0, 0, 1920, 1080, Color.white, true);
             bgImg.sprite = bg;
 
-            const float bx = 133f, bw = 221f, bh = 68.31f;
-            UIKit.ArtBtn(root, "Btn_Restart", start, UIKit.LoadSprite("UI/Home/btn_start_pressed"), bx, 649f, bw, bh, () => app.StartNewGame());
-            btnContinue = UIKit.ArtBtn(root, "Btn_Continue", cont, UIKit.LoadSprite("UI/Home/btn_continue_pressed"), bx, 752f, bw, bh, OnContinue);
+            // 位置来自《界面元素位置表_含Unity坐标》（Figma 核对过）：三个按钮 x=120，y=646 / 751 / 856，221×68.309，间距 105
+            const float bx = 120f, bw = 221f, bh = 68.309f;
+            UIKit.ArtBtn(root, "Btn_Restart", start, UIKit.LoadSprite("UI/Home/btn_start_pressed"), bx, 646f, bw, bh, () => app.StartNewGame());
+            btnContinue = UIKit.ArtBtn(root, "Btn_Continue", cont, UIKit.LoadSprite("UI/Home/btn_continue_pressed"), bx, 751f, bw, bh, OnContinue);
             continueImg = btnContinue.GetComponent<Image>();
-            UIKit.ArtBtn(root, "Btn_Settings", sett, UIKit.LoadSprite("UI/Home/btn_settings_pressed"), bx, 855f, bw, bh, () => SettingsPopup.Show(app));
+            UIKit.ArtBtn(root, "Btn_Settings", sett, UIKit.LoadSprite("UI/Home/btn_settings_pressed"), bx, 856f, bw, bh, () => SettingsPopup.Show(app));
             return true;
         }
 
