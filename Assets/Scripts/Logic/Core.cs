@@ -35,9 +35,20 @@ namespace Wuyuan.Logic
         public string K;
         public int N;
         public bool E;
+        /// <summary>
+        /// 距离带（v5.2）：这件东西是视线上看到的第一件，且在第 At[0]～At[1] 格（从视线起点往外数，0 起算）；
+        /// 它前面的格子必须是空的。null 表示不限。紧挨 [0,0]，近处 [0,1]，不远 [2,3]，远处 [4,99]。
+        /// </summary>
+        public int[] At;
 
         public static Token Gap(int n) { return new Token { G = n }; }
         public static Token Item(string k, int n = 0) { return new Token { K = k, N = n }; }
+        /// <summary>带距离带的一件东西。</summary>
+        public static Token ItemAt(string k, int from, int to) { return new Token { K = k, At = new[] { from, to } }; }
+        public static Token Touch(string k) { return ItemAt(k, 0, 0); }
+        public static Token Near(string k) { return ItemAt(k, 0, 1); }
+        public static Token Mid(string k) { return ItemAt(k, 2, 3); }
+        public static Token Far(string k) { return ItemAt(k, 4, 99); }
         public static Token Window() { return new Token { W = true }; }
         public static Token End() { return new Token { E = true }; }
     }
@@ -92,10 +103,19 @@ namespace Wuyuan.Logic
             { "矶", new KindInfo("矶", 0, false, "石矶") },
             { "峰", new KindInfo("峰", 3, false, "石峰") },
             { "水", new KindInfo("水", 0, false, null) },
+            // ---- v5.2 ----
+            { "假", new KindInfo("假", 3, false, "假山石") },
+            { "坛", new KindInfo("坛", 1, false, "花坛") },
+            { "凳", new KindInfo("凳", 1, false, "石桌凳") },
+            { "架", new KindInfo("架", 2, true, "藤架") },
+            { "人", new KindInfo("人", 2, false, "人") },
         };
 
-        /// <summary>玩家可摆放的 8 种素材。</summary>
+        /// <summary>玩家可摆放的 8 种库存素材。"人"不在库存里，见 <see cref="Human"/>。</summary>
         public static readonly string[] Atoms = { "石", "竹", "树", "花", "草", "蕉", "笋", "矶" };
+
+        /// <summary>v5.2 的"人"：免费，不占库存，每关最后只留一个。中高度，同石。</summary>
+        public const string Human = "人";
 
         public static readonly string[] HeightNames = { "平", "低", "中", "高" };
 
@@ -132,6 +152,36 @@ namespace Wuyuan.Logic
         /// <summary>点亮时是否要求每件摆下的东西都有人提到。</summary>
         public bool RequireAllMentioned = true;
 
+        // ---- v5.2 开关。全部默认关闭，v4 的数据在 v4 规则下行为不变 ----
+
+        /// <summary>
+        /// 轮廓统一为"人影"：隔着疏物看，中、高的东西（h≥2）都是人影，矮的和平的（h≤1）看不见。
+        /// 关闭时沿用 v4：高影、人影、矮影按高度精确匹配，隔着疏物只看不见平的。
+        /// </summary>
+        public bool UnifiedSilhouette;
+        /// <summary>峭壁山只认整段粉墙（花窗墙、空窗不算）。</summary>
+        public bool StrictQiaobi;
+        /// <summary>识别组合时，个数相同则挑"多认进新素材"的一组，别让多出来的素材被漏成单件。</summary>
+        public bool PreferFewerSingles;
+        /// <summary>点亮要求本关恰好放了一个"人"。</summary>
+        public bool RequireOneHuman;
+
+        /// <summary>v5.2 的规则：只旋转，不镜像；以上四个开关全开。</summary>
+        public static RuleSet V52()
+        {
+            return new RuleSet
+            {
+                AllowMirror = false,
+                AllowFlipPlacement = false,
+                GardenRules = true,
+                RequireAllMentioned = true,
+                UnifiedSilhouette = true,
+                StrictQiaobi = true,
+                PreferFewerSingles = true,
+                RequireOneHuman = true,
+            };
+        }
+
         /// <summary>游戏当前使用的规则：识别接受镜像，整块摆放只能旋转，不能翻转。</summary>
         public static RuleSet Game()
         {
@@ -152,12 +202,26 @@ namespace Wuyuan.Logic
 
         public RuleSet Clone()
         {
-            return new RuleSet { AllowMirror = AllowMirror, AllowFlipPlacement = AllowFlipPlacement, GardenRules = GardenRules, RequireAllMentioned = RequireAllMentioned };
+            return new RuleSet
+            {
+                AllowMirror = AllowMirror,
+                AllowFlipPlacement = AllowFlipPlacement,
+                GardenRules = GardenRules,
+                RequireAllMentioned = RequireAllMentioned,
+                UnifiedSilhouette = UnifiedSilhouette,
+                StrictQiaobi = StrictQiaobi,
+                PreferFewerSingles = PreferFewerSingles,
+                RequireOneHuman = RequireOneHuman,
+            };
         }
 
         public override string ToString()
         {
-            return "镜像=" + (AllowMirror ? "是" : "否") + " 园记=" + (GardenRules ? "是" : "否") + " 全部有人提到=" + (RequireAllMentioned ? "是" : "否");
+            string s = "镜像=" + (AllowMirror ? "是" : "否") + " 园记=" + (GardenRules ? "是" : "否") + " 全部有人提到=" + (RequireAllMentioned ? "是" : "否");
+            if (UnifiedSilhouette || StrictQiaobi || PreferFewerSingles || RequireOneHuman)
+                s += " | v5.2：人影统一=" + (UnifiedSilhouette ? "是" : "否") + " 峭壁山认整段粉墙=" + (StrictQiaobi ? "是" : "否")
+                    + " 少留单件=" + (PreferFewerSingles ? "是" : "否") + " 恰好一个人=" + (RequireOneHuman ? "是" : "否");
+            return s;
         }
     }
 }

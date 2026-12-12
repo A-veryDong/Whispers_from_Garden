@@ -35,10 +35,24 @@ namespace Wuyuan.Logic
             { '廊', new SymbolInfo { Name = "廊", Walk = true } },
             { '漏', new SymbolInfo { Name = "廊上漏窗", Walk = true, Win = true } },
             { '台', new SymbolInfo { Name = "平台", Walk = true } },
-            { '门', new SymbolInfo { Name = "洞门", Walk = true } },
+            { '门', new SymbolInfo { Name = "月洞门", Walk = true } },
             { '洞', new SymbolInfo { Name = "石洞", Walk = true } },
             { '桥', new SymbolInfo { Name = "石桥", Walk = true } },
-            { '窗', new SymbolInfo { Name = "漏窗", Win = true, Wall = true } },
+            // ---- v5.1 起有、v4 没有的 ----
+            { '阶', new SymbolInfo { Name = "台阶", Walk = true } },
+            { '栏', new SymbolInfo { Name = "栏杆" } },
+            { '靠', new SymbolInfo { Name = "美人靠" } },
+            { '岸', new SymbolInfo { Name = "驳岸" } },
+            { '假', new SymbolInfo { Name = "假山石", Preset = "假" } },
+            // ---- v5.2 新增 ----
+            { '坛', new SymbolInfo { Name = "花坛", Preset = "坛" } },
+            { '凳', new SymbolInfo { Name = "石桌凳", Preset = "凳" } },
+            { '架', new SymbolInfo { Name = "藤架", Preset = "架" } },
+            // 空窗：视线完全穿过（对视线来说和空格一样），所以看到的东西不变影；算墙（墙角、芭蕉的判定）。
+            { '空', new SymbolInfo { Name = "空窗", Wall = true } },
+            { '蹬', new SymbolInfo { Name = "蹬道", Walk = true } },
+            { '井', new SymbolInfo { Name = "古井" } },
+            { '窗', new SymbolInfo { Name = "花窗墙", Win = true, Wall = true } },
             { '墙', new SymbolInfo { Name = "粉墙", Struct = true, Wall = true } },
             { '楼', new SymbolInfo { Name = "楼", Struct = true, Building = true, Stand = true } },
             { '厅', new SymbolInfo { Name = "厅", Struct = true, Building = true, Stand = true, WalkThrough = true } },
@@ -64,6 +78,10 @@ namespace Wuyuan.Logic
         public string Name;
         public int[] Rect;
         public int[] Ring;
+        /// <summary>逐格列出（局部坐标，每项是 {行, 列}）。v5.2 的景点和地标用这个。三种写法可以并用，格子取并集。</summary>
+        public int[][] Cells;
+        /// <summary>地标（固定物的名字，如"石桌凳"）。否则是景点。点名字时高亮对应格子。</summary>
+        public bool Landmark;
     }
 
     /// <summary>一个 part（一关的底图）：局部网格加在全园地图上的左上角。</summary>
@@ -95,6 +113,8 @@ namespace Wuyuan.Logic
         public string Id;
         public string Name;
         public List<Pos> Cells = new List<Pos>();
+        /// <summary>地标（固定物的名字）；false 表示景点。</summary>
+        public bool Landmark;
     }
 
     public sealed class MapData
@@ -171,8 +191,10 @@ namespace Wuyuan.Logic
                 var dict = new Dictionary<string, Region>();
                 foreach (RegionDef d in p.Regions)
                 {
-                    var rg = new Region { Id = d.Id, Name = d.Name };
+                    var rg = new Region { Id = d.Id, Name = d.Name, Landmark = d.Landmark };
                     var local = new List<int[]>();
+                    if (d.Cells != null)
+                        foreach (int[] q in d.Cells) local.Add(new[] { q[0], q[1] });
                     if (d.Rect != null)
                         for (int r = d.Rect[0]; r <= d.Rect[2]; r++)
                             for (int c = d.Rect[1]; c <= d.Rect[3]; c++)

@@ -28,6 +28,8 @@ namespace Wuyuan.Logic
         public List<Off> Walk;
         public Off? Near;
         public Off? Face;
+        /// <summary>v5.2：Walls 必须是整段粉墙（花窗墙、空窗不算）。只在 <see cref="RuleSet.StrictQiaobi"/> 打开时生效。</summary>
+        public bool Strict;
     }
 
     /// <summary>组合的定义。Cells 是标准朝向。</summary>
@@ -44,6 +46,8 @@ namespace Wuyuan.Logic
         public Off? Near;
         /// <summary>花沿这个方向望去，直到厅，中间不隔东西</summary>
         public Off? Face;
+        /// <summary>v5.2：长边必须贴整段粉墙（峭壁山）。</summary>
+        public bool Strict;
         public string Rule;
 
         public int Size { get { return Cells.Count; } }
@@ -77,6 +81,7 @@ namespace Wuyuan.Logic
                         Walk = mv(Walk),
                         Near = Near.HasValue ? mv(new[] { Near.Value })[0] : (Off?)null,
                         Face = Face.HasValue ? Tf(Face.Value.R, Face.Value.C, rot, flip) : (Off?)null,
+                        Strict = Strict,
                     };
                     string sig = string.Join(";", cs.OrderBy(p => p.R).ThenBy(p => p.C).Select(p => p.R + "," + p.C + p.Kind))
                         + "|" + string.Join(";", o.Walls.OrderBy(p => p.R).ThenBy(p => p.C).Select(p => p.ToString()))
@@ -110,7 +115,8 @@ namespace Wuyuan.Logic
                 Rule = "长条 3 格：书带草 3 格；长边整条贴着路、廊或平台。" },
             new ComboDef { Id = "qiaobi", Name = "峭壁山", Cells = new List<ComboCell> { Cc(0, 0, "石"), Cc(0, 1, "石"), Cc(0, 2, "树") },
                 Walls = new[] { new Off(-1, 0), new Off(-1, 1), new Off(-1, 2) },
-                Rule = "长条 3 格：石、石、树；长边整条贴墙。" },
+                Strict = true,
+                Rule = "长条 3 格：石、石、树；长边整条贴墙（v5.2：整段粉墙，花窗墙、空窗不算）。" },
             new ComboDef { Id = "chuangqian", Name = "窗前芭蕉", Cells = new List<ComboCell> { Cc(0, 0, "蕉"), Cc(0, 1, "石") },
                 Near = new Off(0, 0),
                 Rule = "长条 2 格：芭蕉、石；芭蕉那格紧挨洞门或漏窗。" },

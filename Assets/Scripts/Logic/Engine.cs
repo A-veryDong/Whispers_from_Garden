@@ -50,6 +50,8 @@ namespace Wuyuan.Logic
         public bool R1;
         public bool R2;
         public bool Done;
+        /// <summary>这一关里摆下的"人"的个数。点亮要求恰好一个（<see cref="RuleSet.RequireOneHuman"/>）。</summary>
+        public int Humans;
     }
 
     public sealed class LineResult
@@ -161,7 +163,9 @@ namespace Wuyuan.Logic
                     continue;
                 }
                 bool s = sil && !elev;
-                bool vis = !blockAll && (elev || !blockMid || x.H == 3) && !(s && x.H == 0);
+                /* v4：隔着疏物只看不见平的东西；v5.2：矮的（花）和平的都看不见 */
+                int hidden = Rules.UnifiedSilhouette ? 1 : 0;
+                bool vis = !blockAll && (elev || !blockMid || x.H == 3) && !(s && x.H <= hidden);
                 output.Add(new VP { Vis = vis, Sil = s, X = x });
                 if (!vis) continue;
                 if (x.H == 3)
@@ -178,10 +182,13 @@ namespace Wuyuan.Logic
             return output;
         }
 
-        static bool MatchDesc(string k, string kind, int h, bool sil)
+        /// <summary>轮廓词是否匹配这个高度。v4 按高度精确匹配；v5.2 的"人影"= 中或高（h≥2）。</summary>
+        bool SilhouetteMatch(int hc, int h) { return Rules.UnifiedSilhouette ? h >= hc : h == hc; }
+
+        bool MatchDesc(string k, string kind, int h, bool sil)
         {
             int hc = Kinds.SilhouetteHeight(k);
-            if (hc > 0) return h == hc;
+            if (hc > 0) return SilhouetteMatch(hc, h);
             if (k == "dark") return h >= 2;
             return !sil && kind == k;
         }
@@ -221,7 +228,15 @@ namespace Wuyuan.Logic
                 else if (tk.K != null)
                 {
                     int j;
-                    if (!obs)
+                    if (tk.At != null && !obs)
+                    {
+                        /* 距离带：这是视线上第一件东西，前面的格子都是空的 */
+                        j = cur;
+                        while (j < n && seq[j] == null) j++;
+                        if (j >= n) return pend;
+                        if (!IsObj(vp[j])) return EvalResult.Fail;
+                    }
+                    else if (!obs)
                     {
                         if (cur >= n) return pend;
                         if (!IsObj(vp[cur])) return EvalResult.Fail;
@@ -234,6 +249,7 @@ namespace Wuyuan.Logic
                         if (j >= n) return pend;
                     }
                     VP v = vp[j];
+                    if (tk.At != null && (j < tk.At[0] || j > tk.At[1])) return EvalResult.Fail;
                     if (!MatchDesc(tk.K, v.X.Kind, v.X.H, v.Sil)) return EvalResult.Fail;
                     int span = tk.N > 0 ? tk.N : 1;
                     if (tk.N > 0)
@@ -321,6 +337,8 @@ namespace Wuyuan.Logic
         // ------------------------------------------------------------------
 
         bool WallAt(int r, int c) { MapCell x = Map.CellAt(r, c); return x != null && SymbolTable.Get(x.Sym).Wall; }
+        /// <summary>整段粉墙（峭壁山用）：只认"墙"，花窗墙和空窗不算。</summary>
+        bool StrictWallAt(int r, int c) { MapCell x = Map.CellAt(r, c); return x != null && x.Sym == '墙'; }
         bool WalkAt(int r, int c) { MapCell x = Map.CellAt(r, c); return x != null && SymbolTable.Get(x.Sym).Walk; }
 
         bool NearWin(int r, int c)
@@ -328,7 +346,7 @@ namespace Wuyuan.Logic
             foreach (Off d in Dirs.N4)
             {
                 MapCell x = Map.CellAt(r + d.R, c + d.C);
-                if (x != null && (x.Sym == '门' || x.Sym == '窗' || x.Sym == '漏')) return true;
+                if (x != null && (x.Sym == '门' || x.Sym == '窗' || x.Sym == '漏' || x.Sym == '空')) return true;
             }
             return false;
         }
@@ -356,7 +374,8 @@ namespace Wuyuan.Logic
                 string a;
                 if (!atoms.TryGetValue(q, out a) || a != p.Kind || !inPart.Contains(q)) return false;
             }
-            foreach (Off w in o.Walls) if (!WallAt(w.R + dr, w.C + dc)) return false;
+            bool strict = o.Strict && Rules.StrictQiaobi;
+            foreach (Off w in o.Walls) if (!(strict ? StrictWallAt(w.R + dr, w.C + dc) : WallAt(w.R + dr, w.C + dc))) return false;
             foreach (Off w in o.Walk) if (!WalkAt(w.R + dr, w.C + dc)) return false;
             if (o.Near.HasValue && !NearWin(o.Near.Value.R + dr, o.Near.Value.C + dc)) return false;
             if (o.Face.HasValue)
@@ -407,21 +426,52 @@ namespace Wuyuan.Logic
                 var used = new HashSet<Pos>();
                 var cur = new List<Group>();
                 Action<int> pick = null;
-                pick = i =>
+                if (!Rules.PreferFewerSingles)
                 {
-                    if (cur.Count + (list.Count - i) <= best.Count) return;
-                    if (i == list.Count) { if (cur.Count > best.Count) best = cur.ToList(); return; }
-                    Group g = list[i];
-                    if (g.Cells.All(k => !used.Contains(k)))
+                    pick = i =>
                     {
-                        foreach (Pos k in g.Cells) used.Add(k);
-                        cur.Add(g);
+                        if (cur.Count + (list.Count - i) <= best.Count) return;
+                        if (i == list.Count) { if (cur.Count > best.Count) best = cur.ToList(); return; }
+                        Group g = list[i];
+                        if (g.Cells.All(k => !used.Contains(k)))
+                        {
+                            foreach (Pos k in g.Cells) used.Add(k);
+                            cur.Add(g);
+                            pick(i + 1);
+                            cur.RemoveAt(cur.Count - 1);
+                            foreach (Pos k in g.Cells) used.Remove(k);
+                        }
                         pick(i + 1);
-                        cur.RemoveAt(cur.Count - 1);
-                        foreach (Pos k in g.Cells) used.Remove(k);
-                    }
-                    pick(i + 1);
-                };
+                    };
+                }
+                else
+                {
+                    /* v5.2：个数一样多时，挑"多认进新素材"的那一组，别让多出来的素材被漏成单件；
+                       已被别的组合包住的格子不算新。*/
+                    var covered = new HashSet<Pos>();
+                    foreach (Group b in chosen) foreach (Pos k in b.Cells) covered.Add(k);
+                    int bestScore = -1;
+                    pick = i =>
+                    {
+                        if (cur.Count + (list.Count - i) < best.Count) return;
+                        if (i == list.Count)
+                        {
+                            int sc = cur.Count * 1000 + used.Count(k => !covered.Contains(k));
+                            if (sc > bestScore) { bestScore = sc; best = cur.ToList(); }
+                            return;
+                        }
+                        Group g = list[i];
+                        if (g.Cells.All(k => !used.Contains(k)))
+                        {
+                            foreach (Pos k in g.Cells) used.Add(k);
+                            cur.Add(g);
+                            pick(i + 1);
+                            cur.RemoveAt(cur.Count - 1);
+                            foreach (Pos k in g.Cells) used.Remove(k);
+                        }
+                        pick(i + 1);
+                    };
+                }
                 pick(0);
                 chosen.AddRange(best);
             }
@@ -446,7 +496,7 @@ namespace Wuyuan.Logic
             if (!raw && item.Combo != null) return false;
             int h = Kinds.Get(item.Kind).H;
             int hc = Kinds.SilhouetteHeight(d);
-            if (hc > 0) return h == hc;
+            if (hc > 0) return SilhouetteMatch(hc, h);
             return item.Kind == d;
         }
 
@@ -666,7 +716,9 @@ namespace Wuyuan.Logic
             bool allSeg = chk.Segs.All(s => s.Result == EvalResult.Ok);
             bool mentionedOk = chk.Unsaid.Count == 0 || !Rules.RequireAllMentioned;
             bool gardenOk = (chk.R1 && chk.R2) || !Rules.GardenRules;
-            chk.Done = allSeg && mentionedOk && gardenOk;
+            chk.Humans = atoms.Count(kv => kv.Value == Kinds.Human && Map.CellAt(kv.Key) != null && Map.CellAt(kv.Key).Parts.Count == 1 && Map.CellAt(kv.Key).Parts[0] == level.Part);
+            bool humanOk = !Rules.RequireOneHuman || chk.Humans == 1;
+            chk.Done = allSeg && mentionedOk && gardenOk && humanOk;
             return chk;
         }
 
