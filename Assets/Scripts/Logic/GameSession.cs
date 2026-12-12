@@ -61,7 +61,8 @@ namespace Wuyuan.Logic
     [Serializable]
     public sealed class SaveData
     {
-        public int Version = 1;
+        /// <summary>1：demo v4 数据；2：v5.2 数据（坐标和人物都不同，旧存档不能读进来）。</summary>
+        public int Version = 2;
         public int Cur;
         public bool Ended;
         public List<int> Lit = new List<int>();
@@ -185,10 +186,15 @@ namespace Wuyuan.Logic
             return o;
         }
 
+        /// <summary>库存余量。"人"免费、不占库存，所以不在这里；界面把它当"无限"处理。</summary>
         public Dictionary<string, int> Remaining()
         {
             Dictionary<string, int> o = Released();
-            foreach (string kind in Atoms.Values) o[kind] = (o.ContainsKey(kind) ? o[kind] : 0) - 1;
+            foreach (string kind in Atoms.Values)
+            {
+                if (kind == Kinds.Human) continue;
+                o[kind] = (o.ContainsKey(kind) ? o[kind] : 0) - 1;
+            }
             return o;
         }
 
@@ -236,7 +242,11 @@ namespace Wuyuan.Logic
             List<AtomAt> fresh = cells.Where(c => !Shareable(c, lv.Part)).ToList();
             if (fresh.Count == 0) return false;
             var need = new Dictionary<string, int>();
-            foreach (AtomAt c in fresh) need[c.Kind] = (need.ContainsKey(c.Kind) ? need[c.Kind] : 0) + 1;
+            foreach (AtomAt c in fresh)
+            {
+                if (c.Kind == Kinds.Human) continue; // "人"免费，可以多放几个当草稿
+                need[c.Kind] = (need.ContainsKey(c.Kind) ? need[c.Kind] : 0) + 1;
+            }
             Dictionary<string, int> rem = Remaining();
             foreach (var kv in need)
             {

@@ -37,7 +37,8 @@ namespace Wuyuan.Game
 
     public static class SaveStore
     {
-        const string Key = "wuyuan_save_v1";
+        /// <summary>v4 和 v5.2 的存档分开存，坐标和人物都不同，不能混读。</summary>
+        static string Key { get { return GameApp.UseV52 ? "wuyuan_save_v52" : "wuyuan_save_v1"; } }
 
         public static bool Has { get { return PlayerPrefs.HasKey(Key); } }
 
@@ -79,6 +80,11 @@ namespace Wuyuan.Game
     {
         public static GameApp I { get; private set; }
 
+        /// <summary>
+        /// true：用 v5.2 的规则和数据（目前只有第 1 关）；false：回到 demo v4 的五关和旧规则，用来对照排查。
+        /// </summary>
+        public const bool UseV52 = true;
+
         public LevelPack Pack;
         public Engine Engine;
         public GameSession Session;
@@ -114,8 +120,8 @@ namespace Wuyuan.Game
         {
             I = this;
             UIKit.LoadFont();
-            Pack = DemoV4Pack.Create();
-            Engine = new Engine(Pack.Map, RuleSet.Game());
+            Pack = UseV52 ? V52Pack.Create() : DemoV4Pack.Create();
+            Engine = new Engine(Pack.Map, UseV52 ? RuleSet.V52() : RuleSet.Game());
             Session = new GameSession(Pack, Engine);
             Cfg = GameSettings.Load();
             BuildCanvas();
