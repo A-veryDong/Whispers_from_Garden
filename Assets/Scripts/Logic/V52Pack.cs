@@ -57,6 +57,15 @@ namespace Wuyuan.Logic
             pack.People.Add(new Person { Id = "赵华", Name = "赵华", Color = "#a5683f" });
             pack.People.Add(new Person { Id = "张子笑", Name = "张子笑", Color = "#4b7585" });
 
+            // ---------------- 开场对话（叙事定稿 O3~O8；以后扩充直接往后加，句数不限） ----------------
+            // 说话人"周警官""我"（林砚）没有地图小人，不在人物表里。
+            pack.Opening.Add(new StoryLine { Speaker = "周警官", Text = "昨晚排练九点多就散了，直到后半夜才有人在树下发现燕先生。现场初步看是自缢，也没留遗书，所里想找你们几位平时跟他熟的聊聊，看他出事前有没有什么反常，好弄清楚人为什么突然想不开。" });
+            pack.Opening.Add(new StoryLine { Speaker = "周警官", Text = "不过刚才问了一圈，大家对昨晚院里的情况说法都不太一样。你们这游园戏的置景还没完工，收工后道具组又搬动过几轮，现在现场早变了样，光靠嘴说连当时看见的是人还是景都对不上。" });
+            pack.Opening.Add(new StoryLine { Speaker = "我", Text = "我叫林砚，负责跟进园里的空间测绘。老建筑的平面底图和这几天的置景物料单都在我这儿，昨晚排练时我不在内园，正好帮周警官把各院当时的摆设还原到图上，方便大家慢慢想。" });
+            pack.Opening.Add(new StoryLine { Speaker = "赵华", Text = "燕对这出戏看得比命都重，我实在想不通他会挑排练刚顺下来的时候寻短见。林师，你想从哪儿查，我配合你。" });
+            pack.Opening.Add(new StoryLine { Speaker = "张子笑", Text = "园子里弯弯绕绕的，昨晚试灯又暗，要是不把当时摆的花木石头对清楚，谁看岔了眼都说不定呢。" });
+            pack.Opening.Add(new StoryLine { Speaker = "周警官", Text = "那就从昨晚六点半清场准备那会儿说起吧。当时道具组刚去后院吃饭，配角都在化妆间，门禁显示六点四十经过入口楼廊小院的只有赵导和张小姐，你们两位先跟林师对一下那会儿瞧见了什么。" });
+
             // ---------------- 补给（和 HTML v5.2 的 WY.SUPPLY 一致） ----------------
             pack.Supply.Add(Batch(-1, "开局", "石", 4, "竹", 4, "树", 3, "花", 5, "草", 4));
             pack.Supply.Add(Batch(1, "第二批", "石", 7, "竹", 2, "树", 2, "蕉", 2));

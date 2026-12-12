@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Wuyuan.Logic;
@@ -50,12 +51,8 @@ namespace Wuyuan.Game
         Coroutine run;
         bool clicked;
 
-        static readonly string[][] Script =
-        {
-            new[] { "P1", "（过场动画占位）那一夜，园子里起了很大的雾。" },
-            new[] { "P2", "（过场动画占位）我们五个人，都在园里。" },
-            new[] { "P1", "（过场动画占位）现在，把看见的东西，一件一件摆回去。" },
-        };
+        /// <summary>没有地图小人的说话人（"我""周警官"等）的占位头像色。美术补了头像之后换成图。</summary>
+        static readonly Color NoPersonColor = new Color(0.55f, 0.55f, 0.6f, 1f);
 
         public AnimScreen(GameApp app, RectTransform root)
         {
@@ -80,7 +77,7 @@ namespace Wuyuan.Game
         public void OnShow()
         {
             Stop();
-            if (app.Cfg.SkipStory) { app.Go(ScreenId.Intro); return; }
+            if (app.Cfg.SkipStory || app.Pack.Opening.Count == 0) { app.Go(ScreenId.Intro); return; }
             run = app.StartCoroutine(Run());
         }
 
@@ -98,14 +95,17 @@ namespace Wuyuan.Game
 
         IEnumerator Run()
         {
-            foreach (string[] line in Script)
+            /* 开场对话来自数据包，句数不限；先复制一份，避免播放中途数据变化 */
+            var script = new List<StoryLine>(app.Pack.Opening);
+            foreach (StoryLine line in script)
             {
-                nameText.text = line[0];
-                portrait.color = app.Pack.PersonById(line[0]) != null ? ParseColor(app.Pack.PersonById(line[0]).Color) : UIKit.Panel;
+                nameText.text = line.Speaker;
+                Person who = app.Pack.FindPerson(line.Speaker);
+                portrait.color = who != null ? ParseColor(who.Color) : NoPersonColor;
                 bodyText.text = "";
                 clicked = false;
                 float t = 0f;
-                string full = line[1];
+                string full = line.Text;
                 while (bodyText.text.Length < full.Length)
                 {
                     t += Time.unscaledDeltaTime * 40f; // 快速逐字显示

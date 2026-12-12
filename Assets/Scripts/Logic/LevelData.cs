@@ -126,7 +126,16 @@ namespace Wuyuan.Logic
 
         public MapData Map { get; private set; }
 
+        /// <summary>
+        /// 全游戏开场对话（过场动画页），一句一条，句数不限。说话人可以是人物表里的人，
+        /// 也可以是没有地图小人的"我""周警官"等，这时 <see cref="FindPerson"/> 返回 null。
+        /// </summary>
+        public List<StoryLine> Opening = new List<StoryLine>();
+
         public Person PersonById(string id) { return People.First(p => p.Id == id); }
+
+        /// <summary>按 Id 找人物，找不到返回 null（开场对话的说话人可能不在人物表里）。</summary>
+        public Person FindPerson(string id) { return People.FirstOrDefault(p => p.Id == id); }
 
         /// <summary>建出全园地图，并把每段证词、每关答案换成全园坐标。</summary>
         public MapData Resolve()

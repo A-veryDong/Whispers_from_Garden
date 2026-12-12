@@ -61,6 +61,11 @@ namespace Wuyuan.Logic
             pack.People.Add(new Person { Id = "P4", Name = "P4", Color = "#5f7d48" });
             pack.People.Add(new Person { Id = "P5", Name = "P5", Color = "#b0634a" });
 
+            // ---------------- 开场对话（占位） ----------------
+            pack.Opening.Add(new StoryLine { Speaker = "P1", Text = "（过场动画占位）那一夜，园子里起了很大的雾。" });
+            pack.Opening.Add(new StoryLine { Speaker = "P2", Text = "（过场动画占位）我们五个人，都在园里。" });
+            pack.Opening.Add(new StoryLine { Speaker = "P1", Text = "（过场动画占位）现在，把看见的东西，一件一件摆回去。" });
+
             // ---------------- 补给 ----------------
             pack.Supply.Add(Batch(-1, "开局", "石", 3, "竹", 5, "树", 3, "花", 4, "草", 5));
             pack.Supply.Add(Batch(1, "第二批", "石", 7, "竹", 3, "树", 2, "蕉", 2));
