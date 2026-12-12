@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Wuyuan.Logic
 {
-    /// <summary>造景之书里的一个条目（人物、地点、物件、术语）。</summary>
+    /// <summary>A Compendium entry (person, place, item or term).</summary>
     public sealed class NoteEntry
     {
         public string Id;
@@ -24,98 +24,90 @@ namespace Wuyuan.Logic
     }
 
     /// <summary>
-    /// 造景之书的条目。沿用 demo v4（只写游戏里的判定，叙事文字待补）。
-    /// 所见清单已经从新界面里去掉，对应的术语不再收录。
+    /// Compendium entries (English). Ids are kept from the Chinese version so saves and data stay compatible.
     /// </summary>
     public static class NotesData
     {
         public static readonly List<NoteEntry> Persons = new List<NoteEntry>
         {
-            new NoteEntry("P1", "P1", "人物", "（人物介绍待补）"),
-            new NoteEntry("P2", "P2", "人物", "（人物介绍待补）"),
-            new NoteEntry("P3", "P3", "人物", "（人物介绍待补）"),
-            new NoteEntry("P4", "P4", "人物", "（人物介绍待补）"),
-            new NoteEntry("P5", "P5", "人物", "（人物介绍待补）"),
+            new NoteEntry("P1", "P1", "People", "(Profile to be written.)"),
+            new NoteEntry("P2", "P2", "People", "(Profile to be written.)"),
+            new NoteEntry("P3", "P3", "People", "(Profile to be written.)"),
+            new NoteEntry("P4", "P4", "People", "(Profile to be written.)"),
+            new NoteEntry("P5", "P5", "People", "(Profile to be written.)"),
         };
 
         public static readonly List<NoteEntry> Places = new List<NoteEntry>
         {
-            new NoteEntry("L1", "楼廊小院", "地点", "入口进来的小院。"),
-            new NoteEntry("L2", "厅山前院", "地点", "楼廊北头，一座大厅和厅前的庭院。（地点介绍待补）"),
-            new NoteEntry("L3", "石林小院", "地点", "鹤所廊东边，几个用漏窗隔墙分开的小院。（地点介绍待补）"),
-            new NoteEntry("L4", "鸳鸯厅两院", "地点", "大假山东边，一座分前后两半的厅，南北各一院。（地点介绍待补）"),
-            new NoteEntry("L5", "冠云峰池", "地点", "浣云沼北岸，楼前立着石峰。（地点介绍待补）"),
+            new NoteEntry("L1", "Gallery Courtyard", "Places", "The small courtyard just inside the entrance."),
+            new NoteEntry("L2", "Five-Peak Forecourt", "Places", "A great hall and the courtyard before it, at the north end of the corridor. (Description to be written.)"),
+            new NoteEntry("L3", "Rock Garden Yards", "Places", "A few small yards divided by lattice-window walls, east of the corridor. (Description to be written.)"),
+            new NoteEntry("L4", "Twin-Yard Hall", "Places", "A hall split into front and back halves east of the great rockery, with a yard to the north and south. (Description to be written.)"),
+            new NoteEntry("L5", "Crown Cloud Pool", "Places", "A rock peak stands before the tower on the north shore of the pond. (Description to be written.)"),
         };
 
         public static readonly List<NoteEntry> Items = new List<NoteEntry>
         {
-            new NoteEntry("s1", "一批石料和花木", "物件", "补给：石 7、竹 3、树 2、芭蕉 2。"),
-            new NoteEntry("s2", "一些花木和几根石笋", "物件", "补给：花 4、石笋 3、树 1。"),
-            new NoteEntry("s3", "几块石矶", "物件", "补给：石矶 3、花 4、竹 2、树 1。石矶只能压在岸边的水上。"),
+            new NoteEntry("s1", "A batch of stone and plants", "Items", "Supply: Stone 7, Bamboo 3, Tree 2, Plantain 2."),
+            new NoteEntry("s2", "Some plants and a few stone spires", "Items", "Supply: Flower 4, Stone Spire 3, Tree 1."),
+            new NoteEntry("s3", "A few reef rocks", "Items", "Supply: Reef Rock 3, Flower 4, Bamboo 2, Tree 1. Reef rocks can only be set over water at the shore."),
         };
 
         public static readonly List<NoteEntry> Terms = new List<NoteEntry>
         {
-            new NoteEntry("kong", "空 N 步", "读法", "沿视线接下来恰好 N 格是空的。路、廊、平台、洞门、桥也算空。"),
-            new NoteEntry("end", "再无他物", "读法", "此后视线里再看不见任何东西（被挡住的不算）。"),
-            new NoteEntry("run", "一溜 N 格", "读法", "同一种东西沿视线连续 N 格，不多也不少。"),
-            new NoteEntry("height", "高与矮", "读法", "每样东西的高度：\n平：水、石矶、书带草。\n低：花。\n中：石（湖石）、竹、芭蕉。\n高：树（古树）、石笋、石峰。\n高的挡住身后一切（石笋除外）；中的挡住身后的中、低、平，但身后高的仍看得见（半露）。"),
-            new NoteEntry("banlu", "半露", "读法", "一块石或一株芭蕉后面，还看得见一件高的东西（树、石笋或石峰）。"),
-            new NoteEntry("shu", "疏", "读法", "竹、石笋和漏窗是“疏”的：视线能穿过去，但后面的东西只看得出高矮（高影、人影、矮影），说不出是什么。\n隔着“疏”看不见平的东西（水、石矶、书带草），也数不清隔了几步。\n石和芭蕉不是“疏”的，会挡住身后中、低、平的东西。"),
-            new NoteEntry("ying", "高影 · 人影 · 矮影", "读法", "只说高矮的轮廓：\n高影：树（古树）、石笋或石峰。\n人影：石（湖石）、竹或芭蕉。\n矮影：花。\n平的（水、石矶、书带草）隔着竹丛或漏窗看不见。\n到底是哪一种，要靠别的证词、素材够不够或园记来定。"),
-            new NoteEntry("fushi", "俯视", "读法", "站在楼上往下看：只有高物挡视线，中物不挡。"),
-            new NoteEntry("only", "没有别的", "读法", "区域证词说“只有……，没有别的”：这片地里正好是这些东西，不多也不少。一处组合算一处；组合有一半在区域外面，也不行。"),
-            new NoteEntry("kanjian", "有人提到", "规则", "摆下的每一格东西，都要至少落在一段证词说到的范围里：视线里看得见，或者在证词说的区域里，或者是证词说紧挨着的那一格。没人提到的地方要空着。"),
-            new NoteEntry("gongyong", "共用", "规则", "不同种的组合可以共用同一格素材，比如两块石既是峭壁山的一部分，又是厅前山台的后半截。同一种组合不能共用。整个包在大组合里的小组合不另算。"),
-            new NoteEntry("wu", "雾", "规则", "还没去过的地方盖着雾，视线到雾边为止。去过的地方都看得见，前面点亮的景也可以回去改。"),
-            new NoteEntry("yuanji", "园记", "规则", "每一关都有效，两条：\n树不贴屋：树不能紧挨屋（厅、楼、轩、亭）。石笋不算树。\n树不同行列：同一处景里，任意两棵树（连同古树）不在同一行，也不在同一列。石笋不算树。"),
+            new NoteEntry("kong", "N open cells", "Reading", "Exactly N cells along the line of sight are empty. Paths, corridors, terraces, gates and bridges count as empty."),
+            new NoteEntry("dist", "Right beside", "Reading", "The testimony names the cell touching a given spot, on the side it says. That cell must hold exactly what is described, or be empty if it says so."),
+            new NoteEntry("end", "Nothing beyond", "Reading", "Nothing more can be seen along the line of sight past this point. Cells that are blocked do not count."),
+            new NoteEntry("run", "A run of N", "Reading", "The same kind of thing runs N cells in a row along the line of sight, no more and no fewer."),
+            new NoteEntry("height", "Tall and short", "Reading", "Height of each thing:\nFlat: water, reef rock, grass.\nLow: flower.\nMid: stone (garden stone), bamboo, plantain.\nTall: tree (old tree), stone spire, rock peak.\nTall things block everything behind them (except stone spires). Mid things block mid, low and flat things behind them, but a tall thing behind them can still be seen (half-seen)."),
+            new NoteEntry("banlu", "Half-seen", "Reading", "Behind a stone or a plantain, a tall thing (tree, stone spire or rock peak) can still be seen."),
+            new NoteEntry("shu", "Sparse", "Reading", "Bamboo, stone spires and lattice windows are \"sparse\": the line of sight passes through them, but what lies behind shows only as a silhouette (tall shape, figure, short shape), never as what it is.\nFlat things (water, reef rock, grass) cannot be seen through a sparse thing, and you cannot count the steps behind it.\nStone and plantain are not sparse; they block mid, low and flat things behind them."),
+            new NoteEntry("ying", "Tall shape · Figure · Short shape", "Reading", "Silhouettes tell only height:\nTall shape: tree (old tree), stone spire or rock peak.\nFigure: stone (garden stone), bamboo or plantain.\nShort shape: flower.\nFlat things (water, reef rock, grass) cannot be seen at all through a bamboo grove or lattice window.\nWhich one it really is must be settled by other testimonies, by how many materials you have, or by the garden rules."),
+            new NoteEntry("fushi", "Looking down", "Reading", "Seen from an upper floor: only tall things block the line of sight; mid things do not."),
+            new NoteEntry("only", "Nothing else", "Reading", "When a testimony about an area says \"only ... and nothing else\", the area holds exactly those things, no more and no fewer. A combo counts as one thing. A combo that is half outside the area does not count."),
+            new NoteEntry("kanjian", "Someone mentioned it", "Rules", "Every cell you fill must fall within the range of at least one testimony: seen along a line of sight, inside an area a testimony names, or the cell a testimony says is right beside a spot. Anywhere nobody mentions must stay empty."),
+            new NoteEntry("gongyong", "Shared pieces", "Rules", "Combos of different kinds may share the same materials, for example two stones can be part of a Cliff Rockery and also the back half of a Hallfront Rockery. Combos of the same kind cannot share. A small combo wholly inside a larger one does not count separately."),
+            new NoteEntry("wu", "Fog", "Rules", "Places you have not been to are covered in fog, and lines of sight stop at the edge of the fog. Everywhere you have been is visible, and scenes you already lit can be revisited and edited."),
+            new NoteEntry("yuanji", "Garden Rules", "Rules", "Two rules that hold on every level:\nNo tree beside a building: a Tree cannot sit right beside a hall, tower, studio or pavilion. Stone Spires do not count as trees.\nNo two trees in line: within one scene, no two Trees (including the Old Tree) share a row or a column. Stone Spires do not count as trees."),
         };
 
-        /// <summary>证词里出现这些词时，可以点开对应的术语说明。</summary>
+        /// <summary>When these phrases appear in a testimony, a chip opens the matching term. Matching ignores case.</summary>
         public static readonly List<TermWord> TermWords = new List<TermWord>
         {
-            new TermWord("高影", "ying"),
-            new TermWord("人影", "ying"),
-            new TermWord("矮影", "ying"),
-            new TermWord("半露", "banlu"),
-            new TermWord("漏窗", "shu"),
-            new TermWord("隔着竹子", "shu"),
-            new TermWord("隔着石笋", "shu"),
-            new TermWord("俯视", "fushi"),
-            new TermWord("一溜", "run"),
-            new TermWord("没有别的", "only"),
-            // ---- v5.2 叙事新增（叙事回传文档第 0 节第 7 项）。证词文案改成口语之后，规则词也换了说法 ----
-            new TermWord("竹子后头", "shu"),
-            new TermWord("竹丛背后", "shu"),
-            new TermWord("藤架背后", "shu"),
-            new TermWord("只摆了一处", "only"),
-            new TermWord("只摆好了一处", "only"),
-            new TermWord("什么都看不见了", "end"),
-            new TermWord("彻底黑透了", "end"),
-            new TermWord("隔开一截空地", "kong"),
-            new TermWord("没放东西", "kong"),
-            new TermWord("隔开点距离", "kong"),
-            new TermWord("留着点空当", "kong"),
+            new TermWord("figure", "ying"),
+            new TermWord("right beside", "dist"),
+            new TermWord("behind the bamboo", "shu"),
+            new TermWord("behind that Vine Trellis", "shu"),
+            new TermWord("Lattice Window", "shu"),
+            new TermWord("only a", "only"),
+            new TermWord("nothing more than a", "only"),
+            new TermWord("All that stood", "only"),
+            new TermWord("open stretch of ground", "kong"),
+            new TermWord("nothing placed between", "kong"),
+            new TermWord("a short distance out", "kong"),
+            new TermWord("a bit of open space", "kong"),
+            new TermWord("pitch black", "end"),
+            new TermWord("disappeared into the dark", "end"),
         };
 
-        /// <summary>v5.2 的人物札记（叙事 N1、N2）。其余人物（燕时午、刘静、侯封）等叙事交付后再补。</summary>
+        /// <summary>Character notes for the v5.2 pack (narrative N1, N2). The others follow when the narrative is delivered.</summary>
         public static readonly List<NoteEntry> PersonsV52 = new List<NoteEntry>
         {
-            new NoteEntry("赵华", "赵华", "人物", "三十三岁，《冥判新编》的导演。自小与燕泡在同一间阴湿的练功房里挨戒尺，燕成了粉霞艳光里挑大梁的角儿，他却是永远候在侧幕暗影里的B角。早年太想追上前面那道影子，一双腿在日复一日的狠练里废了，从此只能退到台下，替别人调灯光、排走位。他看燕的眼神总是极矛盾的，既有行家撞见绝妙好戏时的痴迷，又压着一口咽了二十年也没化开的冷血。如今唱戏的人在排练散场后挂上了老树枝，他熬红了一双眼坐在这儿核图，倒叫人分不清他是痛惜那身再没人接得住的戏，还是暗暗恼恨那个人连退场都走得这样决绝。"),
-            new NoteEntry("张子笑", "张子笑", "人物", "三十岁，借住园中写书的女作家。低低挽着发，嘴角缀一颗极小却显眼的痣，见谁都先弯起眼睛笑，声气温软，眼底却冷静得像一片浸过井水的薄刃。她住进这座半旧的老园子，本就是为了拾掇旁人家族里发了潮的隐痛，拿去喂她笔下的故事。外人看戏看的是水袖翩跹，她偏喜欢凑到近处，专挑锦缎底下磨破的线头看。昨晚那桩惊动全园的自缢，在她嘴里谈起来轻巧得像一页随时能翻过去的旧稿纸，只是说起藤架后头那道人影时，她捏着烟盒的手指，终归还是收紧了些。"),
-            new NoteEntry("燕时午", "燕时午", "人物", "（人物介绍待补）"),
-            new NoteEntry("刘静", "刘静", "人物", "（人物介绍待补）"),
-            new NoteEntry("侯封", "侯封", "人物", "（人物介绍待补）"),
+            new NoteEntry("赵华", "Zhao Hua", "People", "Thirty-three, director of the new Infernal Judgment. Raised beside Yan under the same cane in a damp practice room, he watched Yan step into the painted glare as the star while he remained the eternal understudy waiting in the wings. Years ago, desperate to catch that shadow ahead of him, he ruined both legs through relentless overtraining, leaving him no choice but to retreat offstage and set lights and blocking for other people's glory. There has always been something split in the way he looks at Yan: the feverish devotion of a connoisseur witnessing peerless craft, pressed down over twenty years of cold, unswallowed bile. Now that the singer has left himself hanging from an old branch hours after wrap, Zhao sits here red-eyed over the floor plan, and it is hard to tell whether he mourns an art no one else can carry, or quietly resents the man for making even his final exit so absolute."),
+            new NoteEntry("张子笑", "Zhang Zixiao", "People", "Thirty, a visiting novelist renting quarters in the garden to write. Hair pinned low, a tiny yet arresting mole at the corner of her lip, she greets everyone with a curved-eye smile. Her voice is warm and yielding, her gaze as cold as a thin blade left in well water. She moved into these half-faded grounds precisely to gather the mildewed secrets of old families and feed them to her prose. Where outsiders watch the sweep of silk sleeves, she leans close to study the frayed thread beneath the brocade. Last night's hanging passes her lips as lightly as a draft page ready to be turned; yet when the talk shifted to that figure behind the trellis, her fingers tightened unmistakably around her cigarette case."),
+            new NoteEntry("燕时午", "Yan Shiwu", "People", "(Profile to be written.)"),
+            new NoteEntry("刘静", "Liu Jing", "People", "(Profile to be written.)"),
+            new NoteEntry("侯封", "Hou Feng", "People", "(Profile to be written.)"),
         };
 
-        /// <summary>v5.2 的地点札记（叙事 N3、N4；后三处等叙事交付后再补）。</summary>
+        /// <summary>Place notes for the v5.2 pack (narrative N3, N4; the last three are to follow).</summary>
         public static readonly List<NoteEntry> PlacesV52 = new List<NoteEntry>
         {
-            new NoteEntry("L1", "楼廊小院", "地点", "南门月洞门内的第一进窄院。西楼高墙沉沉压下来，北面一溜冰裂纹漏窗幽幽摇摇，像一排半睁半闭、冷静窥照的眼睛。白日里敞着门迎客，只觉曲径通幽；一旦入夜落了门锁、关掉大灯试光，廊下那点微弱的暗灯便把瘦石与丛竹的影子拉得老长，歪歪斜斜地贴在潮湿的白墙上，恍惚间处处都像站着穿水袖的人。"),
-            new NoteEntry("L2", "厅山前院", "地点", "顺东廊往北折过去，便是五峰仙馆的正厅与前院。五座太湖石峰嶙峋地横在院心，似五道灰白冷硬的屏风，把一方庭院切出几条幽深曲折的过道。昨晚排练准备那会儿，管园务账目的姐姐燕时午与老园艺师刘静，就守在那五座石峰后头。"),
-            new NoteEntry("L3", "石林小院", "地点", "廊东边，几个用花窗隔墙分开的小院。（地点介绍待补）"),
-            new NoteEntry("L4", "鸳鸯两院", "地点", "大假山东边，一座分前后两半的厅，南北各一院。（地点介绍待补）"),
-            new NoteEntry("L5", "冠云峰池", "地点", "浣云沼北岸，楼前立着石峰。（地点介绍待补）"),
+            new NoteEntry("L1", "Gallery Courtyard", "Places", "The first narrow courtyard inside the southern Moon Gate. A high western wing presses down from above, while a row of cracked-ice lattice windows flickers dimly along the north wall like half-shut eyes looking coldly on. By day, open to visitors, it seems all winding grace. Once the gate is locked at dusk and the main lamps are killed for a lighting test, the weak corridor lanterns stretch the shadows of lean rock and clustered bamboo crookedly across damp white walls, until every corner seems to harbor someone draped in opera sleeves."),
+            new NoteEntry("L2", "Five-Peak Forecourt", "Places", "North along the East Corridor lies the main hall of Five-Peak Pavilion and its forecourt. Five jagged limestone peaks rise across the center of the yard like cold gray screens, slicing an open courtyard into shadowed, winding passages. Around six-forty during rehearsal prep, Yan's elder sister Yan Shiwu, who keeps the garden's accounts, and veteran horticulturist Liu Jing were both stationed behind those five peaks."),
+            new NoteEntry("L3", "Rock Garden Yards", "Places", "A few small yards divided by lattice-window walls, east of the corridor. (Description to be written.)"),
+            new NoteEntry("L4", "Twin-Yard Hall", "Places", "A hall split into front and back halves east of the great rockery, with a yard to the north and south. (Description to be written.)"),
+            new NoteEntry("L5", "Crown Cloud Pool", "Places", "A rock peak stands before the tower on the north shore of the pond. (Description to be written.)"),
         };
 
         public static NoteEntry FindTerm(string id)
@@ -130,7 +122,7 @@ namespace Wuyuan.Logic
             return null;
         }
 
-        /// <summary>某个数据包用的人物札记：数据包自带的，没有就用 v4 的默认条目。</summary>
+        /// <summary>Person notes for a pack: the pack's own, or the default entries.</summary>
         public static List<NoteEntry> PersonsOf(LevelPack pack) { return pack.PersonNotes ?? Persons; }
 
         public static List<NoteEntry> PlacesOf(LevelPack pack) { return pack.PlaceNotes ?? Places; }

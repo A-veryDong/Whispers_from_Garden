@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -72,8 +72,8 @@ namespace Wuyuan.Logic
 
         public static readonly Dictionary<string, string> RuleText = new Dictionary<string, string>
         {
-            { "R1", "树不贴屋：树不能紧挨屋（厅、楼、轩、亭）。石笋不算树。" },
-            { "R2", "树不同行列：同一处景里，任意两棵树（连同古树）不在同一行，也不在同一列。石笋不算树。" },
+            { "R1", "No tree beside a building: a Tree cannot sit right beside a hall, tower, studio or pavilion. Stone Spires do not count as trees." },
+            { "R2", "No two trees in line: within one scene, no two Trees (including the Old Tree) share a row or a column. Stone Spires do not count as trees." },
         };
 
         public Engine(MapData map, RuleSet rules)
@@ -523,7 +523,8 @@ namespace Wuyuan.Logic
 
         static string DescName(string d)
         {
-            return ComboLibrary.IdByName.ContainsKey(d) ? d : Kinds.DisplayName(d);
+            string cid;
+            return ComboLibrary.IdByName.TryGetValue(d, out cid) ? ComboLibrary.ById[cid].Name : Kinds.DisplayName(d);
         }
 
         SegResult AreaEval(Segment st, Dictionary<Pos, string> atoms, List<Group> gs)
@@ -575,22 +576,22 @@ namespace Wuyuan.Logic
                 {
                     Text = st.RName + " · " + DescName(d) + " ×" + need[d],
                     Ok = have == need[d],
-                    Why = have < need[d] ? (have > 0 ? "只有 " + have + " 处" : "还没有") : "",
+                    Why = have < need[d] ? (have > 0 ? "only " + have : "none yet") : "",
                 });
             }
             var extra = new List<string>();
             for (int j = 0; j < items.Count; j++)
                 if (!usedItem[j]) extra.Add(items[j].Combo != null ? ComboLibrary.ById[items[j].Combo].Name : Kinds.DisplayName(items[j].Kind));
             foreach (Group g in partial)
-                extra.Add((g.Combo != null ? ComboLibrary.ById[g.Combo].Name : Kinds.DisplayName(g.Kind)) + "（一半在外面）");
+                extra.Add((g.Combo != null ? ComboLibrary.ById[g.Combo].Name : Kinds.DisplayName(g.Kind)) + " (half outside)");
             string onlyText = raw && st.Scope != null
-                ? "没有别的" + string.Join("、", st.Scope.Select(h => Kinds.HeightNames[h])) + "的东西"
-                : "没有别的";
+                ? "nothing else, " + string.Join("/", st.Scope.Select(h => Kinds.HeightNames[h])) + " things"
+                : "nothing else";
             res.Entries.Add(new Entry
             {
                 Text = st.RName + " · " + onlyText,
                 Ok = extra.Count == 0,
-                Why = extra.Count > 0 ? "多了：" + string.Join("、", extra) : "",
+                Why = extra.Count > 0 ? "extra: " + string.Join(", ", extra) : "",
             });
             res.Result = ok ? EvalResult.Ok : EvalResult.Fail;
             res.Cells = st.Cells.ToList();
@@ -608,9 +609,9 @@ namespace Wuyuan.Logic
             res.Cells.Add(t);
             res.Entries.Add(new Entry
             {
-                Text = st.AName + " · " + (st.K == "空" ? "空着" : DescName(st.K)),
+                Text = st.AName + " · " + (st.K == "空" ? "empty" : DescName(st.K)),
                 Ok = ok,
-                Why = ok ? "" : "现在是" + (has ? Kinds.DisplayName(a) : "空着"),
+                Why = ok ? "" : "currently " + (has ? Kinds.DisplayName(a) : "empty"),
             });
             return res;
         }
@@ -629,9 +630,9 @@ namespace Wuyuan.Logic
             }
             res.Entries.Add(new Entry
             {
-                Text = st.Who + " 的视线（" + st.Short + "）",
+                Text = st.Who + " line of sight (" + st.Short + ")",
                 Ok = r == EvalResult.Ok,
-                Why = r == EvalResult.Ok ? "" : "和视线里看到的对不上",
+                Why = r == EvalResult.Ok ? "" : "does not match what the line of sight shows",
             });
             return res;
         }

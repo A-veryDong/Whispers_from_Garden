@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -47,7 +47,7 @@ namespace Wuyuan.Logic
         /// <summary>站点（本 part 的局部坐标：行, 列）</summary>
         public int[] At;
         public string See;
-        public string Think = "（所想待补）";
+        public string Think = "(Inner thought to come.)";
         /// <summary>俯视（只有高物挡视线）</summary>
         public bool Elev;
 
@@ -161,7 +161,7 @@ namespace Wuyuan.Logic
         public Person PersonById(string id) { return People.First(p => p.Id == id); }
 
         /// <summary>按 Id 找人物，找不到返回 null（开场对话的说话人可能不在人物表里）。</summary>
-        public Person FindPerson(string id) { return People.FirstOrDefault(p => p.Id == id); }
+        public Person FindPerson(string id) { return People.FirstOrDefault(p => p.Id == id || p.Name == id); }
 
         /// <summary>建出全园地图，并把每段证词、每关答案换成全园坐标。</summary>
         public MapData Resolve()

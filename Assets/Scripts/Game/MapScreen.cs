@@ -374,7 +374,7 @@ namespace Wuyuan.Game
             }
             if (Input.GetKeyDown(KeyCode.K))
             {
-                string msg = "底图校准 " + M.Parts[part].Key + "：x=" + a.x + " y=" + a.y + " 缩放=" + a.z.ToString("0.000");
+                string msg = "Base art calibration " + M.Parts[part].Key + ": x=" + a.x + " y=" + a.y + " scale=" + a.z.ToString("0.000");
                 Debug.Log(msg);
                 app.Toast(msg);
             }
@@ -418,13 +418,39 @@ namespace Wuyuan.Game
                 HitZone(nav, "Btn_Map" + (i + 1), nx[i], 0f, nw[i], 93f, () => OnNavClick(idx));
             }
 
-            // ---- 视角按钮：先用临时按钮，第三阶段换成 Panel_ViewControls ----
-            Button va = UIKit.Btn(root, "Btn_ViewAll", "全局视角", 400, 105, 112, 38, UIKit.Light, OnViewAll, 20);
-            Button vc = UIKit.Btn(root, "Btn_ViewCurrent", "当前关卡", 525, 105, 112, 38, UIKit.Light, OnViewCurrent, 20);
-            btnAllImg = va.GetComponent<Image>();
-            btnCurImg = vc.GetComponent<Image>();
+            // ---- Panel_ViewControls (1760.878,177) 95.122×165.524：Map Overview / Fit Level / 放大缩小 ----
+            // 图片比设计稿里的框略大（带发光边），所以按框的中心摆
+            btnAllImg = ViewArt("Btn_ViewAll", "UI/Map/view_all", 1760.878f, 177f, 95.122f, 26.951f, 98f, 29f, OnViewAll);
+            btnCurImg = ViewArt("Btn_ViewCurrent", "UI/Map/view_fit", 1760.878f, 215.049f, 95.122f, 26.951f, 98f, 29f, OnViewCurrent);
+            Image zoomArt = UIKit.Box(root, "Img_Zoom", 1760.878f + 62.122f + 14.9f - 21.5f, 258f + 42.26f - 45f, 43f, 90f, Color.white);
+            Sprite zs = UIKit.LoadSprite("UI/Map/zoom");
+            if (zs != null) zoomArt.sprite = zs; else zoomArt.color = UIKit.C(0x303048);
+            HitZone(root, "Btn_ZoomIn", 1760.878f + 62.122f - 4f, 258f - 4f, 38f, 46f, () => ZoomBy(1.25f));
+            HitZone(root, "Btn_ZoomOut", 1760.878f + 62.122f - 4f, 258f + 42f, 38f, 46f, () => ZoomBy(0.8f));
+        }
 
-            UIKit.Btn(root, "Tab_Testimony", "证词\n清单", 0, 200, 53, 56, UIKit.Panel, ToggleDrawer, 18, Color.white);
+        Image ViewArt(string name, string res, float x, float y, float w, float h, float imgW, float imgH, UnityEngine.Events.UnityAction onClick)
+        {
+            Image img = UIKit.Box(root, name, x + w / 2f - imgW / 2f, y + h / 2f - imgH / 2f, imgW, imgH, Color.white, true);
+            Sprite sp = UIKit.LoadSprite(res);
+            if (sp != null) img.sprite = sp; else img.color = UIKit.C(0x303048);
+            Button b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(onClick);
+            return img;
+        }
+
+        /// <summary>以地图区中心为准缩放（和滚轮一样的算法）。</summary>
+        void ZoomBy(float factor)
+        {
+            Vector2 m = new Vector2(VW / 2f, -VH / 2f);
+            float s2 = Mathf.Clamp(scale * factor, 0.12f, 2.5f);
+            float px = (m.x - offset.x) / scale, py = (m.y - offset.y) / scale;
+            scale = tScale = s2;
+            offset = tOffset = new Vector2(m.x - px * s2, m.y - py * s2);
+            Apply();
         }
 
         static Image NavSlice(Transform parent, Texture2D tex, float sx, string name, float x, float w)
@@ -449,7 +475,7 @@ namespace Wuyuan.Game
 
         void OnNavClick(int i)
         {
-            if (i >= app.Pack.Levels.Count) { app.Toast("这一章还没有解锁。", true); return; }
+            if (i >= app.Pack.Levels.Count) { app.Toast("This chapter is not unlocked yet.", true); return; }
             SelectLevel(i);
         }
 
@@ -489,13 +515,15 @@ namespace Wuyuan.Game
 
         void BuildDrawer()
         {
-            RectTransform d = UIKit.Rect(root, "Drawer", 0, 0, 451, 1080);
+            // 证词清单：常驻在地图左边 (45,216)，图 331×599；列表区在图里的暗色框内
+            RectTransform d = UIKit.Rect(root, "Panel_Testimonies", 45, 216, 331, 599);
             var img = d.gameObject.AddComponent<Image>();
-            img.color = UIKit.Panel;
+            Sprite sp = UIKit.LoadSprite("UI/Map/drawer");
+            if (sp != null) img.sprite = sp; else img.color = UIKit.C(0x2A2540);
             img.raycastTarget = true;
-            UIKit.VScroll(d, "Scroll", 0, 30, 451, 1020, out drawerContent);
+            UIKit.VScroll(d, "Scroll", 46, 94, 192, 424, out drawerContent);
             drawer = d.gameObject;
-            drawer.SetActive(false);
+            drawerOpen = false;   // 现在常驻，不再是盖在地图上的抽屉；drawerOpen 恒为 false，别的地方不用再因为它拦截点击
         }
 
         // ==================================================================
@@ -557,7 +585,7 @@ namespace Wuyuan.Game
 
         public void SelectLevel(int i)
         {
-            if (i > S.Cur) { app.Toast("这一处还盖着雾，要先走到这里。", true); return; }
+            if (i > S.Cur) { app.Toast("This area is still under fog. Get here first.", true); return; }
             viewLevel = i;
             viewAll = false;
             ClearHeld();
@@ -599,7 +627,7 @@ namespace Wuyuan.Game
             RefreshHighlights();
             RefreshLibrary();
             RefreshTopBar();
-            if (drawerOpen) RefreshDrawer();
+            RefreshDrawer();
             if (bubble != null) BuildBubble();
         }
 
@@ -641,7 +669,7 @@ namespace Wuyuan.Game
             foreach (var kv in S.Atoms)
             {
                 Image m = UIKit.Box(atomLayer, "atom", kv.Key.C * CS + 12, kv.Key.R * CS + 12, CS - 26, CS - 26, Palette.Kind(kv.Value));
-                UIKit.Label(m.transform, "t", kv.Value, 0, 0, CS - 26, CS - 26, 44, Color.white, TextAnchor.MiddleCenter, false);
+                UIKit.Label(m.transform, "t", Kinds.DisplayName(kv.Value), 0, 0, CS - 26, CS - 26, 15, Color.white, TextAnchor.MiddleCenter, false);
             }
         }
 
@@ -653,8 +681,8 @@ namespace Wuyuan.Game
                 bool current = open && !viewAll && viewLevel == i;
                 navLock[i].color = !open ? new Color(0.35f, 0.35f, 0.4f, 0.8f) : current ? Color.white : new Color(0.8f, 0.8f, 0.85f, 1f);
             }
-            btnAllImg.color = viewAll ? UIKit.Accent : UIKit.Light;
-            btnCurImg.color = !viewAll && viewLevel == S.Cur ? UIKit.Accent : UIKit.Light;
+            btnAllImg.color = viewAll ? Color.white : new Color(0.72f, 0.72f, 0.8f, 1f);
+            btnCurImg.color = !viewAll && viewLevel == S.Cur ? Color.white : new Color(0.72f, 0.72f, 0.8f, 1f);
         }
 
         // ------------------------------------------------------------------
@@ -682,7 +710,7 @@ namespace Wuyuan.Game
                 rt.pivot = new Vector2(0.5f, 0.5f);
                 Button b = UIKit.MakeButton(img);
                 b.onClick.AddListener(() => SelectPerson(w));
-                UIKit.Label(img.transform, "t", w, -10, 0, 84, 64, 26, Color.white, TextAnchor.MiddleCenter, false);
+                UIKit.Label(img.transform, "t", PName(w).Split(' ')[0], -10, 0, 84, 64, 20, Color.white, TextAnchor.MiddleCenter, false);
                 var v = new NpcView { Who = w, Rt = rt, Img = img, Base = pc };
                 npcs[w] = v;
             }
@@ -929,7 +957,7 @@ namespace Wuyuan.Game
             {
                 if (!CanAfford(def, S.Remaining()))
                 {
-                    app.Toast("素材不够整块摆下。可以共用已经摆好的同种素材，在地图上直接摆单件。", true);
+                    app.Toast("Not enough materials for the whole piece. You can share pieces already placed, or place single items on the map.", true);
                     return;
                 }
                 heldCombo = id; heldKind = null; heldRot = 0;
@@ -1023,7 +1051,7 @@ namespace Wuyuan.Game
             heldRot = 0;
             List<GameEvent> ev = S.Progress();
             app.SaveNow();
-            app.Toast("拿起了" + Kinds.DisplayName(kind) + "：点格子放到别处，或再点物件库里同一项放回。");
+            app.Toast("Picked up " + Kinds.DisplayName(kind) + ": click a cell to place it elsewhere, or click the same item in the library to put it back.");
             AfterChange(ev);
         }
 
@@ -1052,7 +1080,7 @@ namespace Wuyuan.Game
         string WhyNot(List<AtomAt> cells)
         {
             Level lv = Lv(viewLevel);
-            if (!S.Editable(lv)) return "这一关还没有走到。";
+            if (!S.Editable(lv)) return "You haven't reached this level yet.";
             var need = new Dictionary<string, int>();
             foreach (AtomAt c in cells)
             {
@@ -1065,15 +1093,15 @@ namespace Wuyuan.Game
             foreach (var kv in need)
             {
                 int have; rem.TryGetValue(kv.Key, out have);
-                if (have < kv.Value) return "素材不够了。";
+                if (have < kv.Value) return "Not enough materials.";
             }
             foreach (AtomAt c in cells)
             {
-                if (S.Atoms.ContainsKey(c.P) && S.Atoms[c.P] != c.Kind) return "这一格已经有东西了。";
-                if (E.SlotOf(c.P, lv.Part) == Slot.None) return "只能摆在本关的空地上。";
-                if (c.Kind == "矶" && E.SlotOf(c.P, lv.Part) != Slot.Shore) return "石矶只能压在岸边的水上。";
+                if (S.Atoms.ContainsKey(c.P) && S.Atoms[c.P] != c.Kind) return "This cell is already occupied.";
+                if (E.SlotOf(c.P, lv.Part) == Slot.None) return "Items can only go on open ground in this level.";
+                if (c.Kind == "矶" && E.SlotOf(c.P, lv.Part) != Slot.Shore) return "Reef Rocks can only be set over water at the shore.";
             }
-            return "这里放不下。";
+            return "It doesn't fit here.";
         }
 
         // ------------------------------------------------------------------
@@ -1129,7 +1157,7 @@ namespace Wuyuan.Game
             for (int i = 0; i < old.Count; i++) moved.Add(new AtomAt(new Pos(r0 + rot[i][0] - mr, c0 + rot[i][1] - mc), old[i].Kind));
             S.Remove(old.Select(a => a.P));
             if (S.Drop(moved, viewLevel)) actionCells = moved.Select(a => a.P).ToList();
-            else { S.Drop(old, viewLevel); app.Toast("这里转不动。", true); }
+            else { S.Drop(old, viewLevel); app.Toast("Can't rotate here.", true); }
             List<GameEvent> ev = S.Progress();
             app.SaveNow();
             AfterChange(ev);
@@ -1200,7 +1228,7 @@ namespace Wuyuan.Game
             foreach (AtomAt a in cells)
             {
                 Image p = UIKit.Box(previewLayer, "p", a.P.C * CS + 4, a.P.R * CS + 4, CS - 10, CS - 10, col);
-                UIKit.Label(p.transform, "t", a.Kind, 0, 0, CS - 10, CS - 10, 44, Color.white, TextAnchor.MiddleCenter, false);
+                UIKit.Label(p.transform, "t", Kinds.DisplayName(a.Kind), 0, 0, CS - 10, CS - 10, 15, Color.white, TextAnchor.MiddleCenter, false);
             }
         }
 
@@ -1228,7 +1256,7 @@ namespace Wuyuan.Game
         {
             Segment s = lv.Segs[seg];
             int n = lv.SegsOf(s.Who).IndexOf(seg);
-            return s.Who + " 第" + (n >= 0 && n < CnNum.Length ? CnNum[n] : (n + 1).ToString()) + "段";
+            return PName(s.Who) + " · testimony " + (n + 1);
         }
 
         void HandleEvents(List<GameEvent> events)
@@ -1241,33 +1269,33 @@ namespace Wuyuan.Game
                 {
                     case GameEventType.SegVerified:
                         if (!here) break;
-                        app.Toast("证词成立：" + SegName(lv, e.Seg));
+                        app.Toast("Testimony holds: " + SegName(lv, e.Seg));
                         PulseNpc(e.Who, UIKit.C(0x43A047));
                         FlashCells(chk.Segs[e.Seg].Cells, UIKit.C(0x43A047, 0.55f));
                         break;
                     case GameEventType.SegBroken:
                         if (!here) break;
-                        app.Toast("回调：" + SegName(lv, e.Seg) + " 之前成立，现在又对不上了。", true);
+                        app.Toast("Reverted: " + SegName(lv, e.Seg) + " held before, but no longer matches.", true);
                         PulseNpc(e.Who, UIKit.Red);
                         break;
                     case GameEventType.PersonAdvanced:
                         if (!here) break;
-                        app.Toast(e.Who + " 走到下一处，想起了下一段证词。");
+                        app.Toast(PName(e.Who) + " moves on and recalls the next testimony.");
                         if (selWho == e.Who) { selSeg = e.Seg; BuildBubble(); RefreshRoutes(); RefreshHighlights(); }
                         break;
                     case GameEventType.ComboDiscovered:
-                        app.Toast("发现一处新组合：" + ComboLibrary.ById[e.Combo].Name + "。物件库里已经可以整块拿出。");
+                        app.Toast("New combo discovered: " + ComboLibrary.ById[e.Combo].Name + ". You can now take it from the library as a whole.");
                         foreach (Group g in chk.Groups.Where(g => g.Combo == e.Combo)) FlashCells(g.Cells, UIKit.C(0xFFC107, 0.6f));
                         break;
                     case GameEventType.LevelLit:
-                        app.Toast("景象重合：" + lv.Name + " 点亮了。");
+                        app.Toast("Scene aligned: " + lv.Name + " is lit.");
                         app.StartCoroutine(DelayedStory(e.Level));
                         break;
                     case GameEventType.LevelDimmed:
-                        app.Toast("第 " + (e.Level + 1) + " 关 · " + lv.Name + " 变暗了：那里的证词不再全部成立。", true);
+                        app.Toast("Level " + (e.Level + 1) + " · " + lv.Name + " dimmed: its testimonies no longer all hold.", true);
                         break;
                     case GameEventType.LevelRelit:
-                        app.Toast("第 " + (e.Level + 1) + " 关 · " + lv.Name + " 重新点亮。");
+                        app.Toast("Level " + (e.Level + 1) + " · " + lv.Name + " is lit again.");
                         break;
                 }
             }
@@ -1359,7 +1387,7 @@ namespace Wuyuan.Game
             List<GameEvent> ev = S.Progress();
             app.SaveNow();
             Refresh();
-            app.Toast("已重置本关的摆放。");
+            app.Toast("This level's placements were reset.");
             HandleEvents(ev.Where(x => x.Type == GameEventType.LevelDimmed).ToList());
         }
 
@@ -1409,7 +1437,7 @@ namespace Wuyuan.Game
             int pos = idx.IndexOf(selSeg);
 
             /* 气泡高度随文字长度变：正文每行约 17 个字（宽 400、字号 23），所想（成立后才出现）每行约 20 个字（字号 21） */
-            const int BodyCharsPerLine = 17, ThinkCharsPerLine = 20;
+            const int BodyCharsPerLine = 27, ThinkCharsPerLine = 30;
             bool okNow = res.Result == EvalResult.Ok;
             string think = okNow && !string.IsNullOrEmpty(seg.Think) ? seg.Think : null;
             int bodyLines = Mathf.Max(3, Mathf.CeilToInt(seg.See.Length / (float)BodyCharsPerLine));
@@ -1446,33 +1474,36 @@ namespace Wuyuan.Game
             int chips = 0;
             foreach (TermWord tw in NotesData.TermWords)
             {
-                if (chips >= 4 || !seg.See.Contains(tw.Word) || !usedTerms.Add(tw.TermId)) continue;
+                if (chips >= 4 || seg.See.IndexOf(tw.Word, StringComparison.OrdinalIgnoreCase) < 0 || usedTerms.Contains(tw.TermId)) continue;
+                float w = 22 + 10.5f * tw.Word.Length;
+                if (cx + w > 446f) continue;   // 放不下就不显示（英文词比较长）
+                usedTerms.Add(tw.TermId);
                 string tid = tw.TermId;
-                float w = 26 + 22 * tw.Word.Length;
-                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 20, UIKit.Red);
+                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 17, UIKit.Red);
                 cx += w + 8; chips++;
             }
             foreach (ComboDef def in ComboLibrary.All)
             {
-                if (chips >= 4 || !seg.See.Contains(def.Name)) continue;
+                if (chips >= 4 || seg.See.IndexOf(def.Name, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 string cid = def.Id;
-                float w = 26 + 22 * def.Name.Length;
-                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 20, UIKit.Red);
+                float w = 22 + 10.5f * def.Name.Length;
+                if (cx + w > 446f) continue;
+                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 17, UIKit.Red);
                 cx += w + 8; chips++;
             }
 
             // 证词进度：只说对上几项，不说在哪一格
             string prog;
-            if (res.Result == EvalResult.Ok) prog = "全部对上了";
-            else if (seg.Type == SegType.Line) prog = "沿视线看到的，和证词对不上";
-            else prog = "已对上 " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count + " 项";
+            if (res.Result == EvalResult.Ok) prog = "All matched";
+            else if (seg.Type == SegType.Line) prog = "What the line of sight shows doesn't match";
+            else prog = "Matched " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count;
             UIKit.Label(b, "Text_Progress", prog, 24, yProg, 420, 30, 20, res.Result == EvalResult.Ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080));
 
             UIKit.Box(b, "Tag_Seg", 24, yTags, 96, 36, UIKit.Light);
-            UIKit.Label(b, "Text_Seg", "证词" + (pos >= 0 && pos < CnNum.Length ? CnNum[pos] : (pos + 1).ToString()), 24, yTags, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            UIKit.Label(b, "Text_Seg", "Testimony " + (pos + 1), 24, yTags, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
             bool ok = res.Result == EvalResult.Ok;
             UIKit.Box(b, "Tag_Verified", 130, yTags, 120, 36, ok ? UIKit.C(0x6DBF6D) : UIKit.C(0xBDBDBD));
-            UIKit.Label(b, "Text_Verified", ok ? "已验证" : "未成立", 130, yTags, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            UIKit.Label(b, "Text_Verified", ok ? "Verified" : "Not Established", 130, yTags, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
 
             Button prev = UIKit.Btn(b, "Btn_Prev", "◀", 368, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos - 1]), 18);
             Button next = UIKit.Btn(b, "Btn_Next", "▶", 418, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos + 1]), 18);
@@ -1518,7 +1549,6 @@ namespace Wuyuan.Game
         void CloseDrawer()
         {
             drawerOpen = false;
-            if (drawer != null) drawer.SetActive(false);
         }
 
         void RefreshDrawer()
@@ -1526,23 +1556,53 @@ namespace Wuyuan.Game
             UIKit.ClearChildren(drawerContent);
             Level lv = Lv(viewLevel);
             bool[] shown = S.ShownMask(lv);
+            Sprite dot = UIKit.LoadSprite("UI/Map/dot_unlocked");
+            Sprite div = UIKit.LoadSprite("UI/Map/divider");
+            const float Pitch = 54.5f;
             int row = 0;
             for (int i = 0; i < lv.Segs.Count; i++)
             {
                 if (!shown[i]) continue;
                 int seg = i;
-                SegResult res = chk.Segs[i];
                 Segment s = lv.Segs[i];
-                Button b = UIKit.Btn(drawerContent, "Item_Testimony_" + (row + 1), null, 39, row * 126 + 17, 384, 98, UIKit.Light, () => SelectSeg(s.Who, seg));
-                Image box = UIKit.Box(b.transform, "Chk", 14, 32, 34, 34, UIKit.C(0xFFFFFF));
-                UIKit.Label(box.transform, "v", res.Result == EvalResult.Ok ? "✓" : "", 0, 0, 34, 34, 28, UIKit.C(0x2E7D32), TextAnchor.MiddleCenter, false);
-                string prog = res.Result == EvalResult.Ok || s.Type == SegType.Line ? "" : "  " + res.Entries.Count(x => x.Ok) + "/" + res.Entries.Count;
-                UIKit.Label(b.transform, "Viewer", "视角：" + s.Who + prog, 62, 6, 310, 26, 20, UIKit.Dark);
-                string txt = s.See.Length > 40 ? s.See.Substring(0, 40) + "…" : s.See;
-                UIKit.Label(b.transform, "Text", txt, 62, 34, 314, 60, 18, UIKit.C(0x404040));
+                bool ok = chk.Segs[i].Result == EvalResult.Ok;
+                float y = 7f + row * Pitch;
+
+                // 状态点：成立的点亮，没成立的暗
+                Image d = UIKit.Box(drawerContent, "Dot_" + (row + 1), 4, y, 11, 11, Color.white);
+                if (dot != null) d.sprite = dot; else d.color = UIKit.C(0xE8B04A);
+                if (!ok) d.color = new Color(1f, 1f, 1f, 0.3f);
+
+                UIKit.Label(drawerContent, "Text_Name_" + (row + 1), PName(s.Who), 22, y - 4, 168, 22, 16, ok ? Color.white : UIKit.C(0xD6D2E8), TextAnchor.UpperLeft, false);
+                UIKit.Label(drawerContent, "Text_Place_" + (row + 1), SegLabel(s), 22, y + 17, 168, 20, 13, UIKit.C(0xA9A4C4), TextAnchor.UpperLeft, false);
+
+                if (div != null)
+                {
+                    Image dv = UIKit.Box(drawerContent, "Divider_" + (row + 1), 8.5f, y + 54f, 181, 1, Color.white);
+                    dv.sprite = div;
+                }
+                HitZone(drawerContent, "Item_Testimony_" + (row + 1), 0, y - 6, 190, 54, () => SelectSeg(s.Who, seg));
                 row++;
             }
-            UIKit.SetContentHeight(drawerContent, Mathf.Max(1020f, row * 126f + 30f));
+            UIKit.SetContentHeight(drawerContent, Mathf.Max(424f, row * Pitch + 20f));
+        }
+
+        /// <summary>人物的显示名（数据里的 Id 是中文键，显示用 Person.Name）。</summary>
+        string PName(string who)
+        {
+            Person p = app.Pack.FindPerson(who);
+            return p != null ? p.Name : who;
+        }
+
+        /// <summary>证词的短标签：线视写站点，区域写区域名，相对写锚点说法。</summary>
+        static string SegLabel(Segment s)
+        {
+            switch (s.Type)
+            {
+                case SegType.Line: return s.Short;
+                case SegType.Area: return s.RName;
+                default: return s.AName;
+            }
         }
     }
 }

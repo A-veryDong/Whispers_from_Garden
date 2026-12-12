@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using Wuyuan.Logic;
@@ -71,7 +71,7 @@ namespace Wuyuan.Game
             BuildToolbar(root);
 
             // 回首页：美术稿里没有这个按钮的位置，先放右上角做草稿
-            UIKit.Btn(root, "Btn_Home", "首页", 1780, 34, 110, 52, UIKit.C(0x000000, 0.45f), () => app.Go(ScreenId.Home), 24, Color.white);
+            UIKit.Btn(root, "Btn_Home", "Home", 1780, 34, 110, 52, UIKit.C(0x000000, 0.45f), () => app.Go(ScreenId.Home), 24, Color.white);
 
             BuildHitDebug(root);
         }
@@ -104,7 +104,7 @@ namespace Wuyuan.Game
         void OnLevelClicked(int idx)
         {
             if (idx == 0) app.EnterLevel();
-            else app.Toast("这一章还没有解锁。");
+            else app.Toast("This chapter is not unlocked yet.");
         }
 
         static GameObject BuildOutline(Transform parent, float w, float h)
@@ -147,8 +147,12 @@ namespace Wuyuan.Game
                     b.navigation = new Navigation { mode = Navigation.Mode.None };
                     b.onClick.AddListener(() => OnLevelClicked(idx));
 
-                    // 竖排章名：一个字一行。字放在标记的下半段（上面是金色装饰）
-                    firstLabel = UIKit.Label(root, "Text_Level_1", "", x, p.y + 52, w, 190, 28, Color.white, TextAnchor.UpperCenter);
+                    // 章名：英文名横着写太长，顺时针转 90° 竖着放在标记的下半段（上面是金色装饰）
+                    firstLabel = UIKit.Label(root, "Text_Level_1", "", 0, 0, 190, 36, 17, Color.white, TextAnchor.MiddleCenter, false);
+                    RectTransform lr = firstLabel.rectTransform;
+                    lr.pivot = new Vector2(0.5f, 0.5f);
+                    lr.anchoredPosition = new Vector2(x + w / 2f, -(p.y + 52f + 95f));
+                    lr.localRotation = Quaternion.Euler(0f, 0f, -90f);
                 }
                 else
                 {
@@ -174,7 +178,7 @@ namespace Wuyuan.Game
                 () => BookPopup.Show(app),
                 () => PlaybookPopup.Show(app),
                 () => RecapPopup.Show(app),
-                () => app.Toast("重置在地图里使用：进入关卡后点重置，只清空正在看的这一关。"),
+                () => app.Toast("Reset is used inside a level: it clears only the level you are viewing."),
                 () => SettingsPopup.Show(app),
             };
             string[] names = { "Btn_Book", "Btn_Playbook", "Btn_Recap", "Btn_Reset", "Btn_Settings" };
@@ -230,8 +234,8 @@ namespace Wuyuan.Game
             // 第一个标记上竖排写章名，一个字一行；已点亮的关末尾加一个对勾
             if (firstLabel == null || app.Pack.Levels.Count == 0) return;
             Level lv = app.Pack.Levels[0];
-            string vertical = string.Join("\n", lv.Name.ToCharArray());
-            if (app.Session.IsLit(lv)) vertical += "\n✓";
+            string vertical = lv.Name;
+            if (app.Session.IsLit(lv)) vertical += " ✓";
             firstLabel.text = vertical;
         }
     }

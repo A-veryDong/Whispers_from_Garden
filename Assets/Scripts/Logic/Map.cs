@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Wuyuan.Logic
@@ -30,41 +30,41 @@ namespace Wuyuan.Logic
     {
         static readonly Dictionary<char, SymbolInfo> Table = new Dictionary<char, SymbolInfo>
         {
-            { '・', new SymbolInfo { Name = "空地", Place = true } },
-            { '路', new SymbolInfo { Name = "园路", Walk = true } },
-            { '廊', new SymbolInfo { Name = "廊", Walk = true } },
-            { '漏', new SymbolInfo { Name = "廊上漏窗", Walk = true, Win = true } },
-            { '台', new SymbolInfo { Name = "平台", Walk = true } },
-            { '门', new SymbolInfo { Name = "月洞门", Walk = true } },
-            { '洞', new SymbolInfo { Name = "石洞", Walk = true } },
-            { '桥', new SymbolInfo { Name = "石桥", Walk = true } },
+            { '・', new SymbolInfo { Name = "Open Ground", Place = true } },
+            { '路', new SymbolInfo { Name = "Path", Walk = true } },
+            { '廊', new SymbolInfo { Name = "Corridor", Walk = true } },
+            { '漏', new SymbolInfo { Name = "Lattice Window", Walk = true, Win = true } },
+            { '台', new SymbolInfo { Name = "Terrace", Walk = true } },
+            { '门', new SymbolInfo { Name = "Moon Gate", Walk = true } },
+            { '洞', new SymbolInfo { Name = "Grotto", Walk = true } },
+            { '桥', new SymbolInfo { Name = "Stone Bridge", Walk = true } },
             // ---- v5.1 起有、v4 没有的 ----
-            { '阶', new SymbolInfo { Name = "台阶", Walk = true } },
-            { '栏', new SymbolInfo { Name = "栏杆" } },
-            { '靠', new SymbolInfo { Name = "美人靠" } },
-            { '岸', new SymbolInfo { Name = "驳岸" } },
-            { '假', new SymbolInfo { Name = "假山石", Preset = "假" } },
+            { '阶', new SymbolInfo { Name = "Steps", Walk = true } },
+            { '栏', new SymbolInfo { Name = "Railing" } },
+            { '靠', new SymbolInfo { Name = "Lounge Bench" } },
+            { '岸', new SymbolInfo { Name = "Embankment" } },
+            { '假', new SymbolInfo { Name = "Rockery Stone", Preset = "假" } },
             // ---- v5.2 新增 ----
-            { '坛', new SymbolInfo { Name = "花坛", Preset = "坛" } },
-            { '凳', new SymbolInfo { Name = "石桌凳", Preset = "凳" } },
-            { '架', new SymbolInfo { Name = "藤架", Preset = "架" } },
+            { '坛', new SymbolInfo { Name = "Stone Planter", Preset = "坛" } },
+            { '凳', new SymbolInfo { Name = "Stone Table", Preset = "凳" } },
+            { '架', new SymbolInfo { Name = "Vine Trellis", Preset = "架" } },
             // 空窗：视线完全穿过（对视线来说和空格一样），所以看到的东西不变影；算墙（墙角、芭蕉的判定）。
-            { '空', new SymbolInfo { Name = "空窗", Wall = true } },
-            { '蹬', new SymbolInfo { Name = "蹬道", Walk = true } },
-            { '井', new SymbolInfo { Name = "古井" } },
-            { '窗', new SymbolInfo { Name = "花窗墙", Win = true, Wall = true } },
-            { '墙', new SymbolInfo { Name = "粉墙", Struct = true, Wall = true } },
-            { '楼', new SymbolInfo { Name = "楼", Struct = true, Building = true, Stand = true } },
-            { '厅', new SymbolInfo { Name = "厅", Struct = true, Building = true, Stand = true, WalkThrough = true } },
-            { '轩', new SymbolInfo { Name = "轩", Struct = true, Building = true } },
-            { '亭', new SymbolInfo { Name = "亭", Struct = true, Building = true, Stand = true } },
-            { '山', new SymbolInfo { Name = "大假山", Struct = true } },
-            { '古', new SymbolInfo { Name = "古树", Preset = "树" } },
-            { '磊', new SymbolInfo { Name = "湖石", Preset = "石" } },
-            { '篁', new SymbolInfo { Name = "竹丛", Preset = "竹" } },
-            { '峰', new SymbolInfo { Name = "石峰", Preset = "峰" } },
-            { '水', new SymbolInfo { Name = "水面", Water = true } },
-            { '湾', new SymbolInfo { Name = "水湾", Water = true } },
+            { '空', new SymbolInfo { Name = "Open Frame", Wall = true } },
+            { '蹬', new SymbolInfo { Name = "Stair Path", Walk = true } },
+            { '井', new SymbolInfo { Name = "Old Well" } },
+            { '窗', new SymbolInfo { Name = "Lattice Wall", Win = true, Wall = true } },
+            { '墙', new SymbolInfo { Name = "White Wall", Struct = true, Wall = true } },
+            { '楼', new SymbolInfo { Name = "Tower", Struct = true, Building = true, Stand = true } },
+            { '厅', new SymbolInfo { Name = "Hall", Struct = true, Building = true, Stand = true, WalkThrough = true } },
+            { '轩', new SymbolInfo { Name = "Studio", Struct = true, Building = true } },
+            { '亭', new SymbolInfo { Name = "Pavilion", Struct = true, Building = true, Stand = true } },
+            { '山', new SymbolInfo { Name = "Great Rockery", Struct = true } },
+            { '古', new SymbolInfo { Name = "Old Tree", Preset = "树" } },
+            { '磊', new SymbolInfo { Name = "Garden Stone", Preset = "石" } },
+            { '篁', new SymbolInfo { Name = "Bamboo Grove", Preset = "竹" } },
+            { '峰', new SymbolInfo { Name = "Rock Peak", Preset = "峰" } },
+            { '水', new SymbolInfo { Name = "Water", Water = true } },
+            { '湾', new SymbolInfo { Name = "Cove", Water = true } },
         };
 
         public static bool Has(char c) { return Table.ContainsKey(c); }
@@ -80,7 +80,7 @@ namespace Wuyuan.Logic
         public int[] Ring;
         /// <summary>逐格列出（局部坐标，每项是 {行, 列}）。v5.2 的景点和地标用这个。三种写法可以并用，格子取并集。</summary>
         public int[][] Cells;
-        /// <summary>地标（固定物的名字，如"石桌凳"）。否则是景点。点名字时高亮对应格子。</summary>
+        /// <summary>地标（固定物的名字，如"Stone Table"）。否则是景点。点名字时高亮对应格子。</summary>
         public bool Landmark;
     }
 

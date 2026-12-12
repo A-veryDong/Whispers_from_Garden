@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Wuyuan.Logic
@@ -93,22 +93,22 @@ namespace Wuyuan.Logic
     {
         static readonly Dictionary<string, KindInfo> Table = new Dictionary<string, KindInfo>
         {
-            { "石", new KindInfo("石", 2, false, null) },
-            { "竹", new KindInfo("竹", 2, true, null) },
-            { "树", new KindInfo("树", 3, false, null) },
-            { "花", new KindInfo("花", 1, false, null) },
-            { "草", new KindInfo("草", 0, false, "书带草") },
-            { "蕉", new KindInfo("蕉", 2, false, "芭蕉") },
-            { "笋", new KindInfo("笋", 3, true, "石笋") },
-            { "矶", new KindInfo("矶", 0, false, "石矶") },
-            { "峰", new KindInfo("峰", 3, false, "石峰") },
-            { "水", new KindInfo("水", 0, false, null) },
+            { "石", new KindInfo("石", 2, false, "Stone") },
+            { "竹", new KindInfo("竹", 2, true, "Bamboo") },
+            { "树", new KindInfo("树", 3, false, "Tree") },
+            { "花", new KindInfo("花", 1, false, "Flower") },
+            { "草", new KindInfo("草", 0, false, "Grass") },
+            { "蕉", new KindInfo("蕉", 2, false, "Plantain") },
+            { "笋", new KindInfo("笋", 3, true, "Stone Spire") },
+            { "矶", new KindInfo("矶", 0, false, "Reef Rock") },
+            { "峰", new KindInfo("峰", 3, false, "Rock Peak") },
+            { "水", new KindInfo("水", 0, false, "Water") },
             // ---- v5.2 ----
-            { "假", new KindInfo("假", 3, false, "假山石") },
-            { "坛", new KindInfo("坛", 1, false, "花坛") },
-            { "凳", new KindInfo("凳", 1, false, "石桌凳") },
-            { "架", new KindInfo("架", 2, true, "藤架") },
-            { "人", new KindInfo("人", 2, false, "人") },
+            { "假", new KindInfo("假", 3, false, "Rockery Stone") },
+            { "坛", new KindInfo("坛", 1, false, "Stone Planter") },
+            { "凳", new KindInfo("凳", 1, false, "Stone Table") },
+            { "架", new KindInfo("架", 2, true, "Vine Trellis") },
+            { "人", new KindInfo("人", 2, false, "Person") },
         };
 
         /// <summary>玩家可摆放的 8 种库存素材。"人"不在库存里，见 <see cref="Human"/>。</summary>
@@ -117,7 +117,7 @@ namespace Wuyuan.Logic
         /// <summary>v5.2 的"人"：免费，不占库存，每关最后只留一个。中高度，同石。</summary>
         public const string Human = "人";
 
-        public static readonly string[] HeightNames = { "平", "低", "中", "高" };
+        public static readonly string[] HeightNames = { "flat", "low", "mid", "tall" };
 
         public static KindInfo Get(string k) { return Table[k]; }
 

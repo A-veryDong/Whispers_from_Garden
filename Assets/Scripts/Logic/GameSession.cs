@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -374,7 +374,7 @@ namespace Wuyuan.Logic
         // 叙事
         // ------------------------------------------------------------------
 
-        static readonly Regex Keyword = new Regex(@"\[\[(\w+):(\w+)\|([^\]]*)\]\]");
+        static readonly Regex Keyword = new Regex(@"\[\[(\w+):([^|\]]+)\|([^\]]*)\]\]");
 
         /// <summary>某关点亮后的叙事对话，一句一条。</summary>
         public List<StoryLine> StoryLines(int li)
@@ -383,7 +383,7 @@ namespace Wuyuan.Logic
             foreach (string raw in Pack.Levels[li].Story)
             {
                 string line = Keyword.Replace(raw, "$3");
-                int k = line.IndexOf('：');
+                int k = line.IndexOfAny(new[] { ':', '：' });
                 if (k > 0) list.Add(new StoryLine { Speaker = line.Substring(0, k), Text = line.Substring(k + 1) });
                 else list.Add(new StoryLine { Speaker = "", Text = line });
             }

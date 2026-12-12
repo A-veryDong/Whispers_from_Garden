@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -61,27 +61,27 @@ namespace Wuyuan.Game
             PopupUtil.Toggle(rt, "Toggle_Vibration", 520, 308, 203, 82, app.Cfg.Vibration, v => { app.Cfg.Vibration = v; app.Cfg.Save(); });
             PopupUtil.Toggle(rt, "Toggle_Sound", 855, 308, 203, 82, app.Cfg.Sound, v => { app.Cfg.Sound = v; app.Cfg.Save(); });
             PopupUtil.Toggle(rt, "Toggle_SkipStory", 1212, 308, 203, 82, app.Cfg.SkipStory, v => { app.Cfg.SkipStory = v; app.Cfg.Save(); });
-            UIKit.Label(rt, "Text_Vibration", "震动", 520, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(rt, "Text_Sound", "音效", 855, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(rt, "Text_SkipStory", "默认跳过剧情", 1190, 440, 250, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_Vibration", "Vibration", 520, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_Sound", "Sound", 855, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_SkipStory", "Skip Story", 1190, 440, 250, 40, 30, Color.black, TextAnchor.MiddleCenter);
 
-            UIKit.Label(rt, "Text_Language", "语言选择", 494, 560, 300, 50, 32, Color.white);
-            Button dd = UIKit.Btn(rt, "Dropdown_Language", "汉语  ▼", 1143, 548, 305, 59, UIKit.C(0xB8B7B5), null, 30);
+            UIKit.Label(rt, "Text_Language", "Language", 494, 560, 300, 50, 32, Color.white);
+            Button dd = UIKit.Btn(rt, "Dropdown_Language", "English  ▼", 1143, 548, 305, 59, UIKit.C(0xB8B7B5), null, 30);
             GameObject list = null;
             dd.onClick.AddListener(() =>
             {
                 if (list != null) { UnityEngine.Object.Destroy(list); list = null; return; }
-                Button opt = UIKit.Btn(rt, "Option_English", "英语", 1143, 607, 305, 59, UIKit.Light, () =>
+                Button opt = UIKit.Btn(rt, "Option_English", "Chinese", 1143, 607, 305, 59, UIKit.Light, () =>
                 {
-                    app.Toast("英语版本待接入，目前只有汉语。");
+                    app.Toast("The Chinese version is not available in this build.");
                     if (list != null) { UnityEngine.Object.Destroy(list); list = null; }
                 }, 30);
                 list = opt.gameObject;
             });
 
             UIKit.Box(rt, "Divider", 414, 671, 1093, 4, Color.white);
-            UIKit.Btn(rt, "Btn_Credits", "制作人员", 685, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("制作人员名单待补充。"), 28);
-            UIKit.Btn(rt, "Btn_Help", "帮助与支持", 1064, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("帮助与支持待补充。"), 28);
+            UIKit.Btn(rt, "Btn_Credits", "Credits", 685, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("Credits to be added."), 28);
+            UIKit.Btn(rt, "Btn_Help", "Help & Support", 1064, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("Help and support to be added."), 28);
         }
     }
 
@@ -89,23 +89,23 @@ namespace Wuyuan.Game
     public static class PlaybookPopup
     {
         public const string Body =
-            "根据每个人沿路看见的景象，把素材摆回园中的空地。\n" +
-            "•  每关有 2～3 个人。每人一开始只露出第 1 段证词；这一段成立后，他走到下一处，露出下一段。\n" +
-            "•  点地图上的人物标记，旁边弹出他这一段的证词，网格上标出这条视线。证词里带下划线的词点一下，只看这一条说明。\n" +
-            "•  高的挡住身后一切；中的挡住身后的中、低、平，后面高的仍看得见（半露）。竹丛和漏窗是“疏”：看得过去，但后面的东西只看得出高影、人影、矮影。\n" +
-            "•  每格摆下的东西都要有人看见。没人看见的地方要空着。\n" +
-            "•  证词有几种：沿一条视线看（空 N 步）；说一片区域里有什么（“没有别的”表示只有这些）；说某处紧挨着什么。区域名可以点，地图上会染出整片范围。\n" +
-            "•  素材拼成组合的形状、满足条件，就认出这处组合。不同种的组合可以共用素材；同一种不能。右栏“所见清单”随证词出现，告诉你哪里还没对上。摆下的东西都要有人提到。\n" +
-            "•  前面点亮的关可以回去改，改了重新判定。素材不一定够每一关随便用，前面多用了，后面可能不够。\n" +
-            "•  园记两条，每一关都有效：树不贴屋；树不同行列（连同古树）。\n" +
-            "•  素材全章共用，分批补给。去过的地方都看得见，没去过的地方盖着雾。\n" +
-            "•  操作：点素材拿起，点网格放下，再点同一项放回；组合按 R 旋转、F 镜像（或右键旋转）。滚轮缩放地图，按住空白处拖动，左上角也有 ＋ / － / 适配本关。";
+            "Place plants and stones back onto the open ground, following what each person saw along their way.\n" +
+            "•  Each level has 2-3 people. Each person starts with only their first testimony; once it holds, they move on and reveal the next.\n" +
+            "•  Click a person on the map: their testimony pops up beside them and the line of sight is marked on the grid. Click a highlighted term under the testimony to read just that explanation.\n" +
+            "•  Tall things block everything behind them; mid things block mid, low and flat things behind them, but a tall thing behind them is still visible (half-seen). Bamboo groves and lattice windows are \"sparse\": you can see through them, but behind them you only make out a tall shape, a figure or a short shape.\n" +
+            "•  Everything you place must be seen by someone. Cells nobody saw stay empty.\n" +
+            "•  Testimonies come in a few kinds: looking along a line of sight (N open cells); describing what is in an area (\"nothing else\" means only those things); or saying what is right beside a spot. Area names can be clicked to tint the whole area on the map.\n" +
+            "•  Materials arranged in a combo's shape that meet its condition are recognized as that combo. Different combos may share materials; the same combo may not. Everything you place must be mentioned by someone.\n" +
+            "•  Levels you already lit can be revisited and edited, and are judged again after any change. Materials are limited: using too many early may leave too few later.\n" +
+            "•  Two garden rules hold on every level: no tree beside a building; no two trees in the same row or column (the old tree counts).\n" +
+            "•  Materials are shared across the whole chapter and arrive in batches. Everywhere you have been is visible; places you have not been are covered in fog.\n" +
+            "•  Controls: click a material to pick it up, click the grid to place it, click the same item again to put it back. While holding a combo, press R or right-click to rotate it. Long-press a placed piece to rotate or remove it. Scroll to zoom and drag empty ground to pan; the buttons at the right of the map also zoom and fit the view.";
 
         public static void Show(GameApp app)
         {
             RectTransform rt = PopupUtil.Open(app, "Popup_Playbook", UIKit.C(0x000000, 0.35f), true);
             PopupUtil.Panel(rt, "Panel_Playbook", 75, 65, 1769, 951, UIKit.Panel);
-            UIKit.Label(rt, "Text_Title", "玩法", 115, 118, 300, 60, 40, Color.white);
+            UIKit.Label(rt, "Text_Title", "How to Play", 115, 118, 300, 60, 40, Color.white);
 
             RectTransform content;
             UIKit.VScroll(rt, "Scroll", 115, 205, 1190, 770, out content);
@@ -131,7 +131,7 @@ namespace Wuyuan.Game
         {
             RectTransform rt = PopupUtil.Open(app, "Popup_Recap", UIKit.C(0x000000, 0.35f), true);
             PopupUtil.Panel(rt, "Panel_Screen", 74, 44, 1736, 982, UIKit.Panel);
-            UIKit.Label(rt, "Text_Title", "剧\n情\n回\n顾", 118, 410, 60, 220, 40, Color.white, TextAnchor.UpperCenter);
+            UIKit.Label(rt, "Text_Title", "R\ne\nc\na\np", 118, 410, 60, 220, 40, Color.white, TextAnchor.UpperCenter);
 
             RectTransform content;
             UIKit.VScroll(rt, "Scroll", 260, 110, 1480, 840, out content);
@@ -139,12 +139,12 @@ namespace Wuyuan.Game
             foreach (Level lv in app.Pack.Levels)
             {
                 if (!app.Session.StoryDone.Contains(lv.Index)) continue;
-                sb.AppendLine("第 " + (lv.Index + 1) + " 关 · " + lv.Name);
+                sb.AppendLine("Level " + (lv.Index + 1) + " · " + lv.Name);
                 foreach (StoryLine l in app.Session.StoryLines(lv.Index))
-                    sb.AppendLine((l.Speaker.Length > 0 ? l.Speaker + "：" : "") + l.Text);
+                    sb.AppendLine((l.Speaker.Length > 0 ? l.Speaker + ": " : "") + l.Text);
                 sb.AppendLine();
             }
-            if (sb.Length == 0) sb.Append("（还没有可以回顾的剧情。点亮一处景象之后，这里会记下那段叙事。）");
+            if (sb.Length == 0) sb.Append("(Nothing to replay yet. Once you light a scene, its story is recorded here.)");
             Text t = UIKit.Label(content, "Text_Body", sb.ToString(), 0, 0, 1460, 100, 30, Color.white);
             float h = PopupUtil.TextHeight(t) + 20;
             UIKit.SetRect(t.rectTransform, 0, 0, 1460, h);
@@ -178,11 +178,11 @@ namespace Wuyuan.Game
             Image panel = PopupUtil.Panel(rt, "Panel_Term", 214, 186, 474, h, UIKit.Dark);
             UIKit.Label(panel.transform, "Text_TermName", title, 28, 18, 420, 40, 28, UIKit.Red);
             UIKit.Box(panel.transform, "Underline", 28, 56, Mathf.Min(420, 30 * title.Length), 2, UIKit.Red);
-            UIKit.Label(panel.transform, "Text_ExampleLabel", "示例图", 28, 66, 200, 28, 20, Color.white);
+            UIKit.Label(panel.transform, "Text_ExampleLabel", "Example", 28, 66, 200, 28, 20, Color.white);
             if (shape != null) Wuyuan.Game.MapScreen.DrawMini(panel.transform, shape, 28, 98, 26);
             else
                 for (int i = 0; i < 3; i++) UIKit.Box(panel.transform, "Img_Example", 28 + i * 80, 98, 60, 60, UIKit.Light);
-            UIKit.Label(panel.transform, "Text_ExplainLabel", "解释：", 28, 168 - 4, 200, 28, 20, Color.white);
+            UIKit.Label(panel.transform, "Text_ExplainLabel", "Explanation:", 28, 168 - 4, 200, 28, 20, Color.white);
             UIKit.Label(panel.transform, "Text_Explain", text, 28, 198 - 4, 430, th + 10, 22, Color.white);
         }
     }
@@ -217,7 +217,7 @@ namespace Wuyuan.Game
             portrait = UIKit.Disc(rt, "Img_Portrait_Head", 96, 499, 100, UIKit.C(0x707070));
             UIKit.Box(rt, "Img_Portrait_Body", 26, 620, 240, 191, UIKit.C(0x707070));
             bodyText = UIKit.Label(rt, "Text_Dialogue", "", 320, 850, 1450, 180, 34, UIKit.Dark);
-            UIKit.Label(rt, "Text_Hint", "点击继续 ▸", 1550, 1030, 320, 36, 22, UIKit.C(0x505050), TextAnchor.MiddleRight);
+            UIKit.Label(rt, "Text_Hint", "Click to continue ▸", 1550, 1030, 320, 36, 22, UIKit.C(0x505050), TextAnchor.MiddleRight);
 
             Action next = null;
             IEnumerator Type()
@@ -263,7 +263,7 @@ namespace Wuyuan.Game
             ub.transition = Selectable.Transition.None;
             ub.onClick.AddListener(() => next());
 
-            UIKit.Btn(rt, "Btn_Skip", "跳过", 1542, 53, 350, 62, UIKit.Dark, () => finish(), 30, Color.white);
+            UIKit.Btn(rt, "Btn_Skip", "Skip", 1542, 53, 350, 62, UIKit.Dark, () => finish(), 30, Color.white);
             next();
         }
     }
@@ -276,27 +276,27 @@ namespace Wuyuan.Game
             RectTransform rt = PopupUtil.Open(app, "Popup_Reward", UIKit.C(0x000000, 0.6f), false);
             PopupUtil.Panel(rt, "Panel_Reward", 415, 225, 1090, 630, UIKit.Panel);
             Level done = app.Pack.Levels[li];
-            string title = done.RewardTitle ?? (res.Ended ? "顺利通关 - 全园景象已经点亮" : "顺利通关 - 前往" + app.Session.CurrentLevel.Name);
+            string title = done.RewardTitle ?? (res.Ended ? "Cleared · every scene is lit" : "Cleared · Next: " + app.Session.CurrentLevel.Name);
             UIKit.Label(rt, "Text_Title", title, 415, 265, 1090, 70, 44, Color.white, TextAnchor.MiddleCenter);
 
-            UIKit.Label(rt, "Text_NewItemLabel", "新物件", 500, 390, 300, 40, 32, Color.white);
+            UIKit.Label(rt, "Text_NewItemLabel", "New Items", 500, 390, 300, 40, 32, Color.white);
             float x = 500;
             if (res.Supply != null)
             {
                 foreach (var kv in res.Supply.Add)
                 {
                     Image ic = UIKit.Box(rt, "Slot_RewardItem", x, 445, 100, 100, Palette.Kind(kv.Key));
-                    UIKit.Label(ic.transform, "t", kv.Key, 0, 0, 100, 100, 50, Color.white, TextAnchor.MiddleCenter, false);
+                    UIKit.Label(ic.transform, "t", Kinds.DisplayName(kv.Key), 0, 0, 100, 100, 17, Color.white, TextAnchor.MiddleCenter, false);
                     UIKit.Label(rt, "Text_Name", Kinds.DisplayName(kv.Key) + " ×" + kv.Value, x - 10, 552, 120, 30, 20, Color.white, TextAnchor.MiddleCenter, false);
                     x += 125;
                 }
             }
-            else UIKit.Label(rt, "Text_None", done.RewardEmpty ?? "（这一关没有新物件）", 500, 470, 400, 90, 24, UIKit.C(0xD0D0D0));
+            else UIKit.Label(rt, "Text_None", done.RewardEmpty ?? "(No new items this level)", 500, 470, 400, 90, 24, UIKit.C(0xD0D0D0));
 
-            UIKit.Label(rt, "Text_NewComboLabel", "新组件", 1010, 390, 300, 40, 32, Color.white);
+            UIKit.Label(rt, "Text_NewComboLabel", "New Combos", 1010, 390, 300, 40, 32, Color.white);
             float cx = 1010;
             bool any = false;
-            /* 叙事指定了"新组件"就显示指定的；否则显示下一关的新组合 */
+            /* 叙事指定了"New Combos"就显示指定的；否则显示下一关的新组合 */
             List<string> rewardCombos = done.RewardCombos ?? (res.Advanced ? app.Session.CurrentLevel.Fresh : null);
             if (rewardCombos != null)
             {
@@ -310,13 +310,13 @@ namespace Wuyuan.Game
                     cx += 140;
                 }
             }
-            if (!any) UIKit.Label(rt, "Text_None", "（暂无）", 1010, 470, 300, 40, 24, UIKit.C(0xD0D0D0));
+            if (!any) UIKit.Label(rt, "Text_None", "(None)", 1010, 470, 300, 40, 24, UIKit.C(0xD0D0D0));
 
             if (!string.IsNullOrEmpty(done.RewardNote))
                 UIKit.Label(rt, "Text_Note", done.RewardNote, 500, 610, 920, 100, 24, UIKit.C(0xE8E8E8), TextAnchor.UpperCenter);
 
             GameObject self = rt.gameObject;
-            UIKit.Btn(rt, "Btn_Confirm", done.RewardConfirm ?? "确认", 788, 735, 344, 62, UIKit.Light, () =>
+            UIKit.Btn(rt, "Btn_Confirm", done.RewardConfirm ?? "Confirm", 788, 735, 344, 62, UIKit.Light, () =>
             {
                 app.ClosePopup(self);
                 onConfirm();
@@ -340,7 +340,7 @@ namespace Wuyuan.Game
         {
             for (int i = rt.childCount - 1; i >= 1; i--) UnityEngine.Object.Destroy(rt.GetChild(i).gameObject);
             PopupUtil.Panel(rt, "Panel_Book", 56, 93, 1801, 892, UIKit.Panel);
-            string[] names = { "造景", "物件", "人物", "地点" };
+            string[] names = { "Terms", "Items", "People", "Places" };
             float[] tx = { 466, 700, 931, 1162 };
             for (int i = 0; i < 4; i++)
             {
@@ -360,9 +360,9 @@ namespace Wuyuan.Game
 
         static void BuildTerms(GameApp app, RectTransform rt)
         {
-            Text detailTitle = UIKit.Label(rt, "Text_LegendLabel", "图例", 515, 255, 300, 50, 32, Color.white);
+            Text detailTitle = UIKit.Label(rt, "Text_LegendLabel", "Legend", 515, 255, 300, 50, 32, Color.white);
             for (int i = 0; i < 4; i++) UIKit.Box(rt, "Img_Legend_" + i, 515 + i * 235, 340, 159, 159, UIKit.Light);
-            UIKit.Label(rt, "Text_ExplainLabel", "解释", 515, 540, 300, 50, 32, Color.white);
+            UIKit.Label(rt, "Text_ExplainLabel", "Explanation", 515, 540, 300, 50, 32, Color.white);
             Text explain = UIKit.Label(rt, "Text_Explain", "", 515, 600, 1250, 300, 28, Color.white);
             UIKit.Box(rt, "Divider", 466, 186, 3, 748, Color.white);
 
@@ -374,22 +374,22 @@ namespace Wuyuan.Game
                 NoteEntry n = terms[i];
                 UIKit.Btn(list, "Btn_Term_" + n.Id, n.Name, 0, i * 100, 234, 74, UIKit.Light, () =>
                 {
-                    detailTitle.text = "图例 · " + n.Name;
+                    detailTitle.text = "Legend · " + n.Name;
                     explain.text = n.Text;
                 }, 22);
             }
             UIKit.SetContentHeight(list, Mathf.Max(710f, terms.Count * 100f));
-            detailTitle.text = "图例 · " + terms[0].Name;
+            detailTitle.text = "Legend · " + terms[0].Name;
             explain.text = terms[0].Text;
         }
 
         static void BuildItems(GameApp app, RectTransform rt)
         {
             UIKit.Box(rt, "Divider", 466, 186, 3, 748, Color.white);
-            UIKit.Btn(rt, "SubTab_Atoms", "物件", 183, 244, 234, 74, subTab == 0 ? UIKit.Accent : UIKit.Light, () => { subTab = 0; Rebuild(app, rt); }, 28);
-            UIKit.Btn(rt, "SubTab_Combos", "组合", 183, 385, 234, 74, subTab == 1 ? UIKit.Accent : UIKit.Light, () => { subTab = 1; Rebuild(app, rt); }, 28);
+            UIKit.Btn(rt, "SubTab_Atoms", "Items", 183, 244, 234, 74, subTab == 0 ? UIKit.Accent : UIKit.Light, () => { subTab = 0; Rebuild(app, rt); }, 28);
+            UIKit.Btn(rt, "SubTab_Combos", "Combos", 183, 385, 234, 74, subTab == 1 ? UIKit.Accent : UIKit.Light, () => { subTab = 1; Rebuild(app, rt); }, 28);
             // 说明文字可能有两段（规则 + 叙事说明），多留一些高度，起点往上提
-            Text detail = UIKit.Label(rt, "Text_Detail", "点一件物件看说明。", 508, 840, 1250, 130, 24, Color.white);
+            Text detail = UIKit.Label(rt, "Text_Detail", "Click an item to read about it.", 508, 840, 1250, 130, 24, Color.white);
 
             float[] ys = { 203, 394, 571, 765 };
             if (subTab == 0)
@@ -403,7 +403,7 @@ namespace Wuyuan.Game
                     if (unlocked)
                     {
                         Button b = UIKit.Btn(rt, "Slot_Item_" + kind, null, x, y, 115, 115, Palette.Kind(kind), () => detail.text = AtomDetail(kind));
-                        UIKit.Label(b.transform, "t", kind, 0, 0, 115, 115, 56, Color.white, TextAnchor.MiddleCenter, false);
+                        UIKit.Label(b.transform, "t", Kinds.DisplayName(kind), 0, 0, 115, 115, 18, Color.white, TextAnchor.MiddleCenter, false);
                     }
                     else
                     {
@@ -420,7 +420,7 @@ namespace Wuyuan.Game
                     float x = 508 + (i % 8) * 160, y = ys[i / 8];
                     if (app.Session.Unlocked.Contains(def.Id))
                     {
-                        Button b = UIKit.Btn(rt, "Slot_Combo_" + def.Id, null, x, y, 115, 115, UIKit.Light, () => detail.text = def.Name + "：" + def.Rule + (string.IsNullOrEmpty(def.Lore) ? "" : "\n" + def.Lore));
+                        Button b = UIKit.Btn(rt, "Slot_Combo_" + def.Id, null, x, y, 115, 115, UIKit.Light, () => detail.text = def.Name + ": " + def.Rule + (string.IsNullOrEmpty(def.Lore) ? "" : "\n" + def.Lore));
                         Wuyuan.Game.MapScreen.DrawMini(b.transform, app.Session.ComboFootprint(def.Id, 0, false), 10, 10, 20);
                     }
                     else
@@ -436,7 +436,7 @@ namespace Wuyuan.Game
         {
             KindInfo k = Kinds.Get(kind);
             string h = Kinds.HeightNames[k.H];
-            return Kinds.DisplayName(kind) + "：高度“" + h + "”" + (k.Sparse ? "，“疏”（视线能穿过去，后面只看得出高矮）" : "") + (kind == "矶" ? "；只能压在岸边的水上" : "") + "。";
+            return Kinds.DisplayName(kind) + ": height " + h + (k.Sparse ? ", sparse (the line of sight passes through; behind it only height shows)" : "") + (kind == "矶" ? "; can only be set over water at the shore" : "") + ".";
         }
 
         static bool PersonUnlocked(GameApp app, string id)
@@ -448,7 +448,7 @@ namespace Wuyuan.Game
 
         static void BuildPeople(GameApp app, RectTransform rt)
         {
-            Text detail = UIKit.Label(rt, "Text_Detail", "点一张卡片看介绍。", 194, 880, 1500, 80, 24, Color.white);
+            Text detail = UIKit.Label(rt, "Text_Detail", "Click a card to read the profile.", 194, 880, 1500, 80, 24, Color.white);
             float[] xs = { 194, 527, 860, 1193, 1526 };
             List<NoteEntry> persons = NotesData.PersonsOf(app.Pack);
             for (int i = 0; i < persons.Count && i < xs.Length; i++)
@@ -459,7 +459,7 @@ namespace Wuyuan.Game
                 Person p = app.Pack.People.FirstOrDefault(x => x.Id == n.Id);
                 if (p != null) ColorUtility.TryParseHtmlString(p.Color, out pc);
                 Button b = UIKit.Btn(rt, "Card_Person_" + n.Id, null, xs[i], 237, i == 4 ? 166 : 256, 553, unlocked ? pc : UIKit.PanelDark,
-                    () => detail.text = unlocked ? n.Name + "：" + n.Text : "还没有遇见这个人。", 20);
+                    () => detail.text = unlocked ? n.Name + ": " + n.Text : "You haven't met this person yet.", 20);
                 b.interactable = true;
                 UIKit.Label(b.transform, "Name", unlocked ? n.Name : "?", 0, 220, i == 4 ? 166 : 256, 80, 48, Color.white, TextAnchor.MiddleCenter, false);
             }
@@ -467,7 +467,7 @@ namespace Wuyuan.Game
 
         static void BuildPlaces(GameApp app, RectTransform rt)
         {
-            Text detail = UIKit.Label(rt, "Text_Detail", "点一张图看介绍。", 260, 910, 1450, 70, 24, Color.white);
+            Text detail = UIKit.Label(rt, "Text_Detail", "Click a picture to read about the place.", 260, 910, 1450, 70, 24, Color.white);
             RectTransform list;
             UIKit.VScroll(rt, "Scroll_Places", 240, 200, 1480, 700, out list);
             List<NoteEntry> places = NotesData.PlacesOf(app.Pack);
@@ -478,8 +478,8 @@ namespace Wuyuan.Game
                 bool unlocked = app.Session.Notes.ContainsKey("place") && app.Session.Notes["place"].Contains(n.Id);
                 float x = (i % 2) * 733, y = (i / 2) * 362;
                 Button b = UIKit.Btn(list, "Card_Place_" + n.Id, null, x + 20, y + 15, 672, 314, unlocked ? UIKit.Light : UIKit.PanelDark,
-                    () => detail.text = unlocked ? n.Name + "：" + n.Text : "还没有去过这里。");
-                UIKit.Label(b.transform, "Caption", unlocked ? n.Name + " 开宗" : "?", 0, 250, 640, 50, 30, unlocked ? Color.black : UIKit.C(0x8A8A8A), TextAnchor.MiddleRight, false);
+                    () => detail.text = unlocked ? n.Name + ": " + n.Text : "You haven't been here yet.");
+                UIKit.Label(b.transform, "Caption", unlocked ? n.Name : "?", 0, 250, 640, 50, 30, unlocked ? Color.black : UIKit.C(0x8A8A8A), TextAnchor.MiddleRight, false);
             }
             UIKit.SetContentHeight(list, Mathf.Max(700f, ((count + 1) / 2) * 362f + 30));
         }

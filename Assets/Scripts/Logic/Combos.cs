@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -37,6 +37,8 @@ namespace Wuyuan.Logic
     {
         public string Id;
         public string Name;
+        /// <summary>Legacy Chinese name. Level data may still refer to a combo by it (e.g. a testimony wanting "花台").</summary>
+        public string Zh;
         public List<ComboCell> Cells;
         /// <summary>这些相对位置必须是墙</summary>
         public Off[] Walls = new Off[0];
@@ -104,33 +106,40 @@ namespace Wuyuan.Logic
 
         public static readonly List<ComboDef> All = new List<ComboDef>
         {
-            new ComboDef { Id = "huatai", Name = "花台", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花") },
-                Rule = "长条 2 格：花、花。",
-                Lore = "两丛时令鲜花挨挤着摆在一处，专挑迎门显眼的地方装点门面。老宅大院都讲究这套体面，墙根底下的青苔越是阴湿发暗，面上摆出来的花就越要开得热闹鲜亮。" },
-            new ComboDef { Id = "qiangjiao", Name = "墙角竹石", Cells = new List<ComboCell> { Cc(0, 0, "竹"), Cc(0, 1, "石"), Cc(1, 0, "竹") },
+            new ComboDef { Id = "huatai", Zh = "花台", Name = "Flower Stand", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花") },
+                Rule = "Straight line of 2 cells: Flower, Flower.",
+                Lore = "Two clusters of seasonal blooms set tightly side by side, placed in full view near an entrance to dress up a facade. Old households know the rule well: the damper and darker the moss creeping along the base of the walls, the brighter the flowers out front must burn." },
+            new ComboDef { Id = "qiangjiao", Zh = "墙角竹石", Name = "Corner Bamboo & Stone", Cells = new List<ComboCell> { Cc(0, 0, "竹"), Cc(0, 1, "石"), Cc(1, 0, "竹") },
                 Walls = new[] { new Off(-1, 0), new Off(0, -1) },
-                Rule = "三格围成一簇（L 形），挤在墙角：拐角那格是竹，两面贴墙；另外两格一竹一石。",
-                Lore = "一块嶙峋瘦石配两丛青竹，塞进两堵白墙夹出的死角里。白天看是江南造园留白的雅意，一到夜里试灯幽幽一晃，竹叶如发，瘦石如骨，远远望过去，活像个面壁而立、迟迟不肯转过身来的人。" },
-            new ComboDef { Id = "tingqian", Name = "厅前山台", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花"), Cc(1, 1, "石"), Cc(1, 2, "石") },
+                Rule = "Three cells in an L shape, tucked into a wall corner: the corner cell is Bamboo, touching two walls; the other two cells are one Bamboo and one Stone.",
+                Lore = "One lean, pitted rock paired with two clumps of green bamboo, wedged neatly into the dead corner between two white walls. By daylight it is a study in negative space; by night, under the wavering test lamps, bamboo leaves turn to loose hair and stone to spine, looking from afar like someone facing the wall, refusing to turn around." },
+            new ComboDef { Id = "tingqian", Zh = "厅前山台", Name = "Hallfront Rockery", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花"), Cc(1, 1, "石"), Cc(1, 2, "石") },
                 Face = new Off(-1, 0),
-                Rule = "Z 形 4 格：两格花在前、两格石在后；花朝着厅，花和厅之间不隔东西。" },
-            new ComboDef { Id = "shudai", Name = "阶前书带", Cells = new List<ComboCell> { Cc(0, 0, "草"), Cc(0, 1, "草"), Cc(0, 2, "草") },
+                Rule = "Z shape, 4 cells: two Flowers in front, two Stones behind; the flowers face the hall with nothing between them and the hall." },
+            new ComboDef { Id = "shudai", Zh = "阶前书带", Name = "Step-Edge Grass", Cells = new List<ComboCell> { Cc(0, 0, "草"), Cc(0, 1, "草"), Cc(0, 2, "草") },
                 Walk = new[] { new Off(-1, 0), new Off(-1, 1), new Off(-1, 2) },
-                Rule = "长条 3 格：书带草 3 格；长边整条贴着路、廊或平台。" },
-            new ComboDef { Id = "qiaobi", Name = "峭壁山", Cells = new List<ComboCell> { Cc(0, 0, "石"), Cc(0, 1, "石"), Cc(0, 2, "树") },
+                Rule = "Straight line of 3 cells: Grass x3; the whole long side runs along a path, corridor or terrace." },
+            new ComboDef { Id = "qiaobi", Zh = "峭壁山", Name = "Cliff Rockery", Cells = new List<ComboCell> { Cc(0, 0, "石"), Cc(0, 1, "石"), Cc(0, 2, "树") },
                 Walls = new[] { new Off(-1, 0), new Off(-1, 1), new Off(-1, 2) },
                 Strict = true,
-                Rule = "长条 3 格：石、石、树；长边整条贴墙（v5.2：整段粉墙，花窗墙、空窗不算）。" },
-            new ComboDef { Id = "chuangqian", Name = "窗前芭蕉", Cells = new List<ComboCell> { Cc(0, 0, "蕉"), Cc(0, 1, "石") },
+                Rule = "Straight line of 3 cells: Stone, Stone, Tree; the whole long side runs along a white wall (lattice walls and open frames do not count)." },
+            new ComboDef { Id = "chuangqian", Zh = "窗前芭蕉", Name = "Window Plantain", Cells = new List<ComboCell> { Cc(0, 0, "蕉"), Cc(0, 1, "石") },
                 Near = new Off(0, 0),
-                Rule = "长条 2 格：芭蕉、石；芭蕉那格紧挨洞门或漏窗。" },
-            new ComboDef { Id = "sunhua", Name = "石笋花台", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花"), Cc(1, 1, "笋") },
-                Rule = "L 形 3 格：两格花，其中一格的一侧接一根石笋。" },
-            new ComboDef { Id = "shiji", Name = "石矶", Cells = new List<ComboCell> { Cc(0, 0, "矶"), Cc(0, 1, "矶") },
-                Rule = "长条 2 格：两块石矶，压在岸边的水上。" },
+                Rule = "Straight line of 2 cells: Plantain, Stone; the plantain cell sits right beside a gate or lattice window." },
+            new ComboDef { Id = "sunhua", Zh = "石笋花台", Name = "Spire Flower Stand", Cells = new List<ComboCell> { Cc(0, 0, "花"), Cc(0, 1, "花"), Cc(1, 1, "笋") },
+                Rule = "L shape, 3 cells: two Flowers, with a Stone Spire attached to the side of one of them." },
+            new ComboDef { Id = "shiji", Zh = "石矶", Name = "Reef Rocks", Cells = new List<ComboCell> { Cc(0, 0, "矶"), Cc(0, 1, "矶") },
+                Rule = "Straight line of 2 cells: two Reef Rocks, set over the water at the shore." },
         };
 
         public static readonly Dictionary<string, ComboDef> ById = All.ToDictionary(c => c.Id);
-        public static readonly Dictionary<string, string> IdByName = All.ToDictionary(c => c.Name, c => c.Id);
+        public static readonly Dictionary<string, string> IdByName = BuildIdByName();
+
+        static Dictionary<string, string> BuildIdByName()
+        {
+            var d = new Dictionary<string, string>();
+            foreach (ComboDef c in All) { d[c.Name] = c.Id; if (!string.IsNullOrEmpty(c.Zh)) d[c.Zh] = c.Id; }
+            return d;
+        }
     }
 }

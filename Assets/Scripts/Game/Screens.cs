@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,16 +54,16 @@ namespace Wuyuan.Game
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
 
             Image t1 = UIKit.Box(root, "Img_TitleBlock1", 1195, 145, 253, 537, UIKit.Panel);
-            UIKit.Label(t1.transform, "Text", "囚\n於", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
+            UIKit.Label(t1.transform, "Text", "Whispers\nfrom", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
             Image t2 = UIKit.Box(root, "Img_TitleBlock2", 1479, 241, 253, 537, UIKit.Panel);
-            UIKit.Label(t2.transform, "Text", "折\n末", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
+            UIKit.Label(t2.transform, "Text", "Garden", 0, 40, 253, 480, 110, Color.white, TextAnchor.UpperCenter);
 
-            UIKit.Label(root, "Text_IntroLabel", "简介", 1118, 832, 90, 44, 32, Color.black);
-            UIKit.Label(root, "Text_IntroBody", "（简介文案待填写）", 1195, 838, 537, 132, 26, UIKit.Dark);
+            UIKit.Label(root, "Text_IntroLabel", "About", 1118, 832, 90, 44, 32, Color.black);
+            UIKit.Label(root, "Text_IntroBody", "(Intro text to be added.)", 1195, 838, 537, 132, 26, UIKit.Dark);
 
-            btnContinue = UIKit.Btn(root, "Btn_Continue", "继续游戏", 114, 723, 310, 62, UIKit.Dark, OnContinue, 30, Color.white);
-            UIKit.Btn(root, "Btn_Restart", "重新开始", 114, 813, 310, 62, UIKit.Dark, () => app.StartNewGame(), 30, Color.white);
-            UIKit.Btn(root, "Btn_Settings", "设置", 114, 903, 310, 62, UIKit.Dark, () => SettingsPopup.Show(app), 30, Color.white);
+            btnContinue = UIKit.Btn(root, "Btn_Continue", "Continue", 114, 723, 310, 62, UIKit.Dark, OnContinue, 30, Color.white);
+            UIKit.Btn(root, "Btn_Restart", "New Game", 114, 813, 310, 62, UIKit.Dark, () => app.StartNewGame(), 30, Color.white);
+            UIKit.Btn(root, "Btn_Settings", "Settings", 114, 903, 310, 62, UIKit.Dark, () => SettingsPopup.Show(app), 30, Color.white);
         }
 
         void OnContinue()
@@ -96,7 +96,7 @@ namespace Wuyuan.Game
         {
             this.app = app;
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
-            UIKit.Label(root, "Text_VideoHolder", "（过场动画 MP4 占位）", 0, 300, 1920, 60, 36, UIKit.C(0x9A9A9A), TextAnchor.MiddleCenter);
+            UIKit.Label(root, "Text_VideoHolder", "(Cutscene video placeholder)", 0, 300, 1920, 60, 36, UIKit.C(0x9A9A9A), TextAnchor.MiddleCenter);
 
             Image panel = UIKit.Box(root, "Panel_Dialogue", 0, 703, 1920, 377, UIKit.Dark, true);
             var b = panel.gameObject.AddComponent<Button>();
@@ -105,11 +105,11 @@ namespace Wuyuan.Game
             bodyText = UIKit.Label(panel.transform, "Text_Dialogue", "", 300, 60, 1400, 260, 38, Color.white);
 
             Image bar = UIKit.Box(root, "Img_NameBar", 215, 613, 400, 90, UIKit.Panel);
-            nameText = UIKit.Label(bar.transform, "Text_Name", "人物", 0, 0, 400, 90, 34, Color.white, TextAnchor.MiddleCenter);
+            nameText = UIKit.Label(bar.transform, "Text_Name", "Name", 0, 0, 400, 90, 34, Color.white, TextAnchor.MiddleCenter);
             portrait = UIKit.Box(root, "Img_Portrait", 19, 499, 225, 524, UIKit.Panel);
 
             UIKit.Btn(root, "Btn_Back", "←", 67, 63, 67, 75, UIKit.C(0xAAAAAA), () => { Stop(); app.Go(ScreenId.Home); }, 40);
-            UIKit.Btn(root, "Btn_Skip", "跳过", 1526, 70, 350, 62, UIKit.Dark, Finish, 30, Color.white);
+            UIKit.Btn(root, "Btn_Skip", "Skip", 1526, 70, 350, 62, UIKit.Dark, Finish, 30, Color.white);
         }
 
         public void OnShow()
@@ -186,13 +186,13 @@ namespace Wuyuan.Game
             UIKit.Box(root, "Img_Illustration", 592, 70, 736, 855, UIKit.C(0x6E3A24));
             intro = UIKit.Label(root, "Text_Intro", "", 620, 100, 680, 300, 28, UIKit.C(0xF1D9B5), TextAnchor.UpperCenter);
             caption = UIKit.Label(root, "Text_Caption", "", 0, 975, 1920, 60, 38, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(root, "Text_Hint", "点击任意处继续", 1500, 1020, 380, 40, 24, UIKit.C(0x808080), TextAnchor.MiddleRight);
+            UIKit.Label(root, "Text_Hint", "Click anywhere to continue", 1500, 1020, 380, 40, 24, UIKit.C(0x808080), TextAnchor.MiddleRight);
         }
 
         public void OnShow()
         {
             Level lv = app.Session.CurrentLevel;
-            caption.text = lv.Caption ?? (lv.Name + " 开宗");
+            caption.text = lv.Caption ?? lv.Name;
             intro.text = lv.Intro;
         }
     }
@@ -206,9 +206,9 @@ namespace Wuyuan.Game
         {
             this.app = app;
             UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
-            UIKit.Label(root, "Text_Title", "尾声", 0, 300, 1920, 120, 90, UIKit.Dark, TextAnchor.MiddleCenter);
-            UIKit.Label(root, "Text_Body", app.Pack.EndBody ?? "五处景象都已点亮，整晚的故事到这里。\n（尾声内容待补）", 360, 450, 1200, 200, 34, UIKit.C(0x606060), TextAnchor.UpperCenter);
-            UIKit.Btn(root, "Btn_Home", "回到首页", 805, 700, 310, 62, UIKit.Dark, () => app.Go(ScreenId.Home), 30, Color.white);
+            UIKit.Label(root, "Text_Title", "Epilogue", 0, 300, 1920, 120, 90, UIKit.Dark, TextAnchor.MiddleCenter);
+            UIKit.Label(root, "Text_Body", app.Pack.EndBody ?? "All five scenes are lit. The story of that night ends here.\n(Epilogue to be added.)", 360, 450, 1200, 200, 34, UIKit.C(0x606060), TextAnchor.UpperCenter);
+            UIKit.Btn(root, "Btn_Home", "Back to Home", 805, 700, 310, 62, UIKit.Dark, () => app.Go(ScreenId.Home), 30, Color.white);
         }
 
         public void OnShow() { }
