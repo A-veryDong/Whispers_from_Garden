@@ -179,6 +179,21 @@ namespace Wuyuan.Game
             { "石", "stone" }, { "竹", "bamboo" }, { "树", "tree" }, { "花", "flower" }, { "草", "mondo" },
             { "蕉", "banana" }, { "笋", "spire" }, { "矶", "stone" }, { "人", "person" },
         };
+        const float AtomW = 92f, AtomH = 85f;   // 摆在格子里的素材图大小（物件库里是 109×101，按比例缩小一点放进 100 的格子）
+        static readonly Dictionary<string, Sprite> atomSprites = new Dictionary<string, Sprite>();
+
+        /// <summary>素材在地图上的图（和物件库同一张），带缓存。没有图返回 null。</summary>
+        static Sprite AtomSprite(string kind)
+        {
+            Sprite sp;
+            if (atomSprites.TryGetValue(kind, out sp) && sp != null) return sp;
+            string art;
+            if (!AtomArtName.TryGetValue(kind, out art)) return null;
+            sp = UIKit.LoadSprite("UI/Library/atom_" + art);
+            atomSprites[kind] = sp;
+            return sp;
+        }
+
         /// <summary>组合 → 卡片图片名。没有图的组合用色块卡片。</summary>
         static readonly Dictionary<string, string> ComboArtName = new Dictionary<string, string>
         {
@@ -689,8 +704,18 @@ namespace Wuyuan.Game
             UIKit.ClearChildren(atomLayer);
             foreach (var kv in S.Atoms)
             {
-                Image m = UIKit.Box(atomLayer, "atom", kv.Key.C * CS + 12, kv.Key.R * CS + 12, CS - 26, CS - 26, Palette.Kind(kv.Value));
-                UIKit.Label(m.transform, "t", Kinds.DisplayName(kv.Value), 0, 0, CS - 26, CS - 26, 15, Color.white, TextAnchor.MiddleCenter, false);
+                Sprite art = AtomSprite(kv.Value);
+                if (art != null)
+                {
+                    // 摆在地图上的素材直接用物件库里同一张图（109×101），按格子居中
+                    Image m = UIKit.Box(atomLayer, "atom", kv.Key.C * CS + (CS - AtomW) / 2f, kv.Key.R * CS + (CS - AtomH) / 2f, AtomW, AtomH, Color.white);
+                    m.sprite = art;
+                }
+                else
+                {
+                    Image m = UIKit.Box(atomLayer, "atom", kv.Key.C * CS + 12, kv.Key.R * CS + 12, CS - 26, CS - 26, Palette.Kind(kv.Value));
+                    UIKit.Label(m.transform, "t", Kinds.DisplayName(kv.Value), 0, 0, CS - 26, CS - 26, 15, Color.white, TextAnchor.MiddleCenter, false);
+                }
             }
         }
 
@@ -1303,8 +1328,19 @@ namespace Wuyuan.Game
             Color col = ok ? UIKit.C(0x43A047, 0.6f) : UIKit.C(0xE53935, 0.6f);
             foreach (AtomAt a in cells)
             {
-                Image p = UIKit.Box(previewLayer, "p", a.P.C * CS + 4, a.P.R * CS + 4, CS - 10, CS - 10, col);
-                UIKit.Label(p.transform, "t", Kinds.DisplayName(a.Kind), 0, 0, CS - 10, CS - 10, 15, Color.white, TextAnchor.MiddleCenter, false);
+                Sprite pa = AtomSprite(a.Kind);
+                if (pa != null)
+                {
+                    // 预览：同一张图，能放绿色调、放不下红色调
+                    Image p = UIKit.Box(previewLayer, "p", a.P.C * CS + (CS - AtomW) / 2f, a.P.R * CS + (CS - AtomH) / 2f, AtomW, AtomH,
+                        ok ? new Color(0.7f, 1f, 0.7f, 0.85f) : new Color(1f, 0.55f, 0.55f, 0.85f));
+                    p.sprite = pa;
+                }
+                else
+                {
+                    Image p = UIKit.Box(previewLayer, "p", a.P.C * CS + 4, a.P.R * CS + 4, CS - 10, CS - 10, col);
+                    UIKit.Label(p.transform, "t", Kinds.DisplayName(a.Kind), 0, 0, CS - 10, CS - 10, 15, Color.white, TextAnchor.MiddleCenter, false);
+                }
             }
         }
 

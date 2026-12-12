@@ -48,15 +48,6 @@ namespace Wuyuan.Game
             new Rect(1238, 296, 136, 194),  // 5
         };
 
-        // 5 个竖条标记的左上角，对应上面 5 扇窗
-        static readonly Vector2[] Markers =
-        {
-            new Vector2(499, 364),    // CSV "选中状态"
-            new Vector2(676, 139),    // CSV
-            new Vector2(960, 202),    // 位置表 S16-01（旧 CSV 里没有，我曾从参考图量成 962）
-            new Vector2(1154, 295),   // CSV 写的是 154，补回千位
-            new Vector2(1370, 392),   // CSV 写的是 370，补回千位
-        };
 
         public LevelSelectScreen(GameApp app, RectTransform root)
         {
@@ -120,50 +111,23 @@ namespace Wuyuan.Game
         }
 
         /// <summary>
-        /// 竖条标记：第 1 个用"点击"图（带金色装饰，59×252）并竖排写章名；其余用"未点击"图（31×224，暗紫）。
-        /// 章名的字是程序写的（美术的竖排书法字没有导出），先用默认字体。
+        /// 章名牌：只有第一章一块，横着放在第一扇窗下面。图直接复用对话页的人名条（蝴蝶 + 紫色渐隐条），缩小后用。
+        /// 点牌子和点窗户一样，进入关卡。其余四章没有牌子，点窗户提示还没解锁。
         /// </summary>
         void BuildMarkers(RectTransform root)
         {
-            Sprite normal = UIKit.LoadSprite(Res + "marker");
-            Sprite selected = UIKit.LoadSprite(Res + "marker_selected");
+            Sprite plate = UIKit.LoadSprite("UI/Dialogue/namebar");   // 674×142，蝴蝶在左下，紫色条向右渐隐
+            const float Sc = 0.62f;
+            float w = 674f * Sc, h = 142f * Sc;
+            float x = 250f, y = 522f;
 
-            for (int i = 0; i < Markers.Length; i++)
-            {
-                bool open = i == 0;
-                Vector2 p = Markers[i];
-                string name = "Btn_Marker_" + (i + 1);
-                int idx = i;
+            Image img = UIKit.Box(root, "Btn_Marker_1", x, y, w, h, plate != null ? Color.white : UIKit.C(0x6B5A86, 0.9f), true);
+            if (plate != null) img.sprite = plate;
+            Button b = UIKit.MakeButton(img);
+            b.onClick.AddListener(() => OnLevelClicked(0));
 
-                if (open)
-                {
-                    // 美术"选中状态"的尺寸是 50.75×251，图本身 59×252（含光晕）；图的左边缘对齐 CSV 的 X 往左半个差值
-                    float w = selected != null ? 59f : 51f, h = 252f;
-                    float x = p.x - (w - 51f) / 2f;
-                    Image img = UIKit.Box(root, name, x, p.y, w, h, selected != null ? Color.white : UIKit.C(0xC9AE78, 0.9f), true);
-                    if (selected != null) img.sprite = selected;
-                    Button b = img.gameObject.AddComponent<Button>();
-                    b.transition = Selectable.Transition.None;
-                    b.navigation = new Navigation { mode = Navigation.Mode.None };
-                    b.onClick.AddListener(() => OnLevelClicked(idx));
-
-                    // 章名：英文名横着写太长，顺时针转 90° 竖着放在标记的下半段（上面是金色装饰）
-                    firstLabel = UIKit.Label(root, "Text_Level_1", "", 0, 0, 190, 36, 17, Color.white, TextAnchor.MiddleCenter, false);
-                    RectTransform lr = firstLabel.rectTransform;
-                    lr.pivot = new Vector2(0.5f, 0.5f);
-                    lr.anchoredPosition = new Vector2(x + w / 2f, -(p.y + 52f + 95f));
-                    lr.localRotation = Quaternion.Euler(0f, 0f, -90f);
-                }
-                else
-                {
-                    Image img = UIKit.Box(root, name, p.x, p.y, 31, 224, normal != null ? Color.white : UIKit.C(0x9A82B0, 0.55f), true);
-                    if (normal != null) img.sprite = normal;
-                    Button b = img.gameObject.AddComponent<Button>();
-                    b.transition = Selectable.Transition.None;
-                    b.navigation = new Navigation { mode = Navigation.Mode.None };
-                    b.onClick.AddListener(() => OnLevelClicked(idx));
-                }
-            }
+            // 章名写在紫色条上：条在图里大约 x 100~540、y 12~95，文字从蝴蝶右边开始
+            firstLabel = UIKit.Label(root, "Text_Level_1", "", x + 118f * Sc, y + 22f * Sc, 400f * Sc, 52f * Sc, 24, Color.white, TextAnchor.MiddleLeft, false);
         }
 
         /// <summary>
@@ -215,11 +179,6 @@ namespace Wuyuan.Game
                 Rect w = Windows[i];
                 Image b = UIKit.Box(hitDebug.transform, "w" + (i + 1), w.x, w.y, w.width, w.height, UIKit.C(0xFF2020, 0.28f), false);
                 UIKit.Label(b.transform, "n", (i + 1).ToString(), 0, 0, w.width, w.height, 48, Color.white, TextAnchor.MiddleCenter, false);
-            }
-            for (int i = 0; i < Markers.Length; i++)
-            {
-                Vector2 m = Markers[i];
-                UIKit.Box(hitDebug.transform, "m" + (i + 1), m.x, m.y, 31, 224, UIKit.C(0x2080FF, 0.28f), false);
             }
             hitDebug.SetActive(false);
         }
