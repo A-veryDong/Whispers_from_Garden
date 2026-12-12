@@ -89,10 +89,8 @@ namespace Wuyuan.Game
         Coroutine run;
         bool clicked;
 
-        /// <summary>没有地图小人的说话人（"我""周警官"等）的占位头像色。美术补了头像之后换成图。</summary>
-        static readonly Color NoPersonColor = new Color(0.55f, 0.55f, 0.6f, 1f);
-
-        Sprite portraitZhang;
+        /// <summary>说话人（显示名）→ 立绘。"Me" 没有立绘，不显示人物。</summary>
+        readonly Dictionary<string, Sprite> portraits = new Dictionary<string, Sprite>();
 
         /// <summary>
         /// 开场对话页，按 Figma「对话」：深色底（原型里是主界面截图压暗，这里没有过场视频，先用纯色代替）、
@@ -109,7 +107,9 @@ namespace Wuyuan.Game
             Sprite mapSp = UIKit.LoadSprite("Maps/map_base_p1");
             if (mapSp != null) mapImg.sprite = mapSp; else mapImg.color = new Color(0, 0, 0, 0);
             UIKit.Box(root, "Img_Mask", 0, 0, 1920, 1080, UIKit.C(0x1A1A22, 0.62f));
-            portraitZhang = UIKit.LoadSprite("UI/Dialogue/portrait_zhang");
+            portraits["Zhang Zixiao"] = UIKit.LoadSprite("UI/Dialogue/portrait_zhang");
+            portraits["Zhao Hua"] = UIKit.LoadSprite("UI/Dialogue/portrait_zhao");
+            portraits["Officer Zhou"] = UIKit.LoadSprite("UI/Dialogue/portrait_police");
             portrait = UIKit.Box(root, "Img_Portrait", 237, 151, 394, 929, Color.white);
 
             Image panel = UIKit.Box(root, "Panel_Dialogue", 19, 661, 1877, 380, Color.white, true);
@@ -144,21 +144,17 @@ namespace Wuyuan.Game
         /// <summary>张子笑有立绘；其他人用色块占位（人物表里的颜色，没有的用灰色）。</summary>
         void ShowPortrait(string speaker)
         {
-            Person who = app.Pack.FindPerson(speaker);
-            if (who != null && who.Id == "张子笑" && portraitZhang != null)
+            Sprite sp;
+            if (portraits.TryGetValue(speaker, out sp) && sp != null)
             {
-                portrait.sprite = portraitZhang;
+                // 立绘按高度 929 放在左边，水平中心和张子笑的立绘对齐（x≈434），宽度跟着图的比例走
+                float w = 929f * sp.rect.width / sp.rect.height;
+                portrait.enabled = true;
+                portrait.sprite = sp;
                 portrait.color = Color.white;
-                UIKit.SetRect(portrait.rectTransform, 237, 151, 394, 929);
+                UIKit.SetRect(portrait.rectTransform, 434f - w / 2f, 151f, w, 929f);
             }
-            else
-            {
-                portrait.sprite = null;
-                Color c = who != null ? ParseColor(who.Color) : NoPersonColor;
-                c.a = 0.9f;
-                portrait.color = c;
-                UIKit.SetRect(portrait.rectTransform, 250, 330, 360, 750);
-            }
+            else portrait.enabled = false;   // "Me" 等没有立绘的说话人：不显示人物
         }
 
         public void OnShow()
@@ -206,12 +202,6 @@ namespace Wuyuan.Game
             }
             run = null;
             app.Go(ScreenId.LevelSelect);
-        }
-
-        static Color ParseColor(string hex)
-        {
-            Color c;
-            return ColorUtility.TryParseHtmlString(hex, out c) ? c : UIKit.Panel;
         }
     }
 
