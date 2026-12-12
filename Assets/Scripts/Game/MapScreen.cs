@@ -145,6 +145,10 @@ namespace Wuyuan.Game
 
         // 底图：Resources/Maps/map_base_p1.png … p5.png，有的话盖住色块，格子仍然只负责逻辑
         RectTransform baseLayer;
+        RectTransform gridLayer;
+        /// <summary>每个有底图的 part：底图图片，和校准值（x、y 平移，z 缩放）。</summary>
+        readonly Dictionary<int, Image> baseImgs = new Dictionary<int, Image>();
+        readonly Dictionary<int, Vector3> baseAdj = new Dictionary<int, Vector3>();
         bool[] partHasBase;
         readonly List<KeyValuePair<GameObject, MapCell>> presetMarks = new List<KeyValuePair<GameObject, MapCell>>();
 
@@ -229,6 +233,8 @@ namespace Wuyuan.Game
             routeLayer = Layer("Routes");
             npcLayer = Layer("Npcs");
             fxLayer = Layer("Fx");
+            gridLayer = Layer("Grid");   // 校准用的格子线，按 G 开关，默认隐藏
+            gridLayer.gameObject.SetActive(false);
 
             BuildBaseImages();
 
@@ -273,6 +279,79 @@ namespace Wuyuan.Game
                 partHasBase[i] = true;
                 Image img = UIKit.Box(baseLayer, "base_" + p.Key, p.OriginC * CS, p.OriginR * CS, p.W * CS, p.H * CS, Color.white);
                 img.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                baseImgs[i] = img;
+                baseAdj[i] = LoadBaseAdj(p.Key);
+                ApplyBase(i);
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // 底图校准（G 显示格子线；方向键平移，Shift 加快；[ ] 缩放；K 显示数值）。校准值存在本机，不进仓库
+        // ------------------------------------------------------------------
+
+        static Vector3 LoadBaseAdj(string key)
+        {
+            string k = "wuyuan_base_" + key;
+            return new Vector3(PlayerPrefs.GetFloat(k + "_dx", 0f), PlayerPrefs.GetFloat(k + "_dy", 0f), PlayerPrefs.GetFloat(k + "_sc", 1f));
+        }
+
+        void SaveBaseAdj(string key, Vector3 a)
+        {
+            string k = "wuyuan_base_" + key;
+            PlayerPrefs.SetFloat(k + "_dx", a.x);
+            PlayerPrefs.SetFloat(k + "_dy", a.y);
+            PlayerPrefs.SetFloat(k + "_sc", a.z);
+            PlayerPrefs.Save();
+        }
+
+        void ApplyBase(int part)
+        {
+            PartDef p = M.Parts[part];
+            Vector3 a = baseAdj[part];
+            UIKit.SetRect(baseImgs[part].rectTransform, p.OriginC * CS + a.x, p.OriginR * CS + a.y, p.W * CS * a.z, p.H * CS * a.z);
+        }
+
+        void BuildGrid()
+        {
+            UIKit.ClearChildren(gridLayer);
+            PartDef p = M.Parts[Lv(viewLevel).Part];
+            Color line = UIKit.C(0xFF2020, 0.8f);
+            for (int c = 0; c <= p.W; c++) UIKit.Box(gridLayer, "v", (p.OriginC + c) * CS - 1, p.OriginR * CS, 2, p.H * CS, line);
+            for (int r = 0; r <= p.H; r++) UIKit.Box(gridLayer, "h", p.OriginC * CS, (p.OriginR + r) * CS - 1, p.W * CS, 2, line);
+        }
+
+        void HandleCalibrate()
+        {
+            if (Input.GetKeyDown(KeyCode.G))
+            {
+                bool on = !gridLayer.gameObject.activeSelf;
+                gridLayer.gameObject.SetActive(on);
+                if (on) BuildGrid();
+            }
+            if (!gridLayer.gameObject.activeSelf) return;
+            int part = Lv(viewLevel).Part;
+            if (!baseImgs.ContainsKey(part)) return;
+
+            Vector3 a = baseAdj[part];
+            float step = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? 5f : 1f;
+            bool changed = false;
+            if (Input.GetKeyDown(KeyCode.LeftArrow)) { a.x -= step; changed = true; }
+            if (Input.GetKeyDown(KeyCode.RightArrow)) { a.x += step; changed = true; }
+            if (Input.GetKeyDown(KeyCode.UpArrow)) { a.y -= step; changed = true; }
+            if (Input.GetKeyDown(KeyCode.DownArrow)) { a.y += step; changed = true; }
+            if (Input.GetKeyDown(KeyCode.LeftBracket)) { a.z -= 0.005f; changed = true; }
+            if (Input.GetKeyDown(KeyCode.RightBracket)) { a.z += 0.005f; changed = true; }
+            if (changed)
+            {
+                baseAdj[part] = a;
+                ApplyBase(part);
+                SaveBaseAdj(M.Parts[part].Key, a);
+            }
+            if (Input.GetKeyDown(KeyCode.K))
+            {
+                string msg = "底图校准 " + M.Parts[part].Key + "：x=" + a.x + " y=" + a.y + " 缩放=" + a.z.ToString("0.000");
+                Debug.Log(msg);
+                app.Toast(msg);
             }
         }
 
@@ -978,6 +1057,7 @@ namespace Wuyuan.Game
             }
 
             if (Input.GetKeyDown(KeyCode.R)) RotateHeld();
+            HandleCalibrate();
 
             if (pressing && !dragged && !longHandled && heldKind == null && heldCombo == null && Time.unscaledTime - pressT >= 0.45f)
             {
