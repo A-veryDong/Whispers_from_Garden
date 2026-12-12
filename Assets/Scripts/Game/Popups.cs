@@ -58,12 +58,14 @@ namespace Wuyuan.Game
             PopupUtil.Panel(rt, "Panel_Settings", 412, 161, 1095, 694, UIKit.Panel);
             UIKit.Box(rt, "Row", 475, 271, 973, 223, UIKit.C(0xB8B7B5), true);
 
-            PopupUtil.Toggle(rt, "Toggle_Vibration", 520, 308, 203, 82, app.Cfg.Vibration, v => { app.Cfg.Vibration = v; app.Cfg.Save(); });
-            PopupUtil.Toggle(rt, "Toggle_Sound", 855, 308, 203, 82, app.Cfg.Sound, v => { app.Cfg.Sound = v; app.Cfg.Save(); });
-            PopupUtil.Toggle(rt, "Toggle_SkipStory", 1212, 308, 203, 82, app.Cfg.SkipStory, v => { app.Cfg.SkipStory = v; app.Cfg.Save(); });
-            UIKit.Label(rt, "Text_Vibration", "Vibration", 520, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(rt, "Text_Sound", "Sound", 855, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
-            UIKit.Label(rt, "Text_SkipStory", "Skip Story", 1190, 440, 250, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            PopupUtil.Toggle(rt, "Toggle_Vibration", 495, 308, 203, 82, app.Cfg.Vibration, v => { app.Cfg.Vibration = v; app.Cfg.Save(); });
+            PopupUtil.Toggle(rt, "Toggle_Sound", 735, 308, 203, 82, app.Cfg.Sound, v => { app.Cfg.Sound = v; app.Cfg.Save(); });
+            PopupUtil.Toggle(rt, "Toggle_SkipStory", 975, 308, 203, 82, app.Cfg.SkipStory, v => { app.Cfg.SkipStory = v; app.Cfg.Save(); });
+            PopupUtil.Toggle(rt, "Toggle_Tips", 1215, 308, 203, 82, app.Cfg.Tips, v => { app.Cfg.Tips = v; app.Cfg.Save(); });
+            UIKit.Label(rt, "Text_Vibration", "Vibration", 495, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_Sound", "Sound", 735, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_SkipStory", "Skip Story", 975, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
+            UIKit.Label(rt, "Text_Tips", "Tips", 1215, 440, 203, 40, 30, Color.black, TextAnchor.MiddleCenter);
 
             UIKit.Label(rt, "Text_Language", "Language", 494, 560, 300, 50, 32, Color.white);
             Button dd = UIKit.Btn(rt, "Dropdown_Language", "English  ▼", 1143, 548, 305, 59, UIKit.C(0xB8B7B5), null, 30);
@@ -80,8 +82,15 @@ namespace Wuyuan.Game
             });
 
             UIKit.Box(rt, "Divider", 414, 671, 1093, 4, Color.white);
-            UIKit.Btn(rt, "Btn_Credits", "Credits", 685, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("Credits to be added."), 28);
-            UIKit.Btn(rt, "Btn_Help", "Help & Support", 1064, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("Help and support to be added."), 28);
+            UIKit.Btn(rt, "Btn_Credits", "Credits", 520, 737, 241, 60, UIKit.C(0xB8B7B5), () => app.Toast("Credits to be added."), 28);
+            UIKit.Btn(rt, "Btn_ReplayTips", "Replay Tips", 820, 737, 280, 60, UIKit.C(0xB8B7B5), () =>
+            {
+                TipStore.Reset();
+                app.Cfg.Tips = true;
+                app.Cfg.Save();
+                app.Toast("Tips will show again.");
+            }, 28);
+            UIKit.Btn(rt, "Btn_Help", "Help & Support", 1160, 737, 280, 60, UIKit.C(0xB8B7B5), () => app.Toast("Help and support to be added."), 28);
         }
     }
 

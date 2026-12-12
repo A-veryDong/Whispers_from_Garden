@@ -114,6 +114,8 @@ namespace Wuyuan.Logic
         public string RewardNote;
         /// <summary>"新组件"栏固定显示这些组合（id）。null 时显示下一关的新组合。</summary>
         public List<string> RewardCombos;
+        /// <summary>新手引导里"先拿起哪一种素材"（素材键，如 "竹"）。null 时指向物件库第一格。</summary>
+        public string TipKind;
 
         // ---- Resolve 之后才有 ----
         public int Index;

@@ -231,6 +231,8 @@ namespace Wuyuan.Game
             BuildBars();
             BuildActionButtons();
             BuildDrawer();
+            tips = new TipLayer(root);
+            BuildTipDefs();
         }
 
         RectTransform Layer(string name)
@@ -518,7 +520,7 @@ namespace Wuyuan.Game
                 atomBtns[i] = b;
                 atomImgs[i] = hit;
                 atomArt[i] = UIKit.Box(hit.transform, "Art", 0, 0, 109, 101, Color.white);
-                atomCounts[i] = UIKit.Label(hit.transform, "Count", "", 50, 77, 54, 22, 17, Color.white, TextAnchor.MiddleRight, false);
+                atomCounts[i] = UIKit.Label(hit.transform, "Count", "", 28, 70, 76, 30, 24, Color.white, TextAnchor.MiddleRight, false);
                 b.gameObject.SetActive(false);
             }
 
@@ -568,6 +570,11 @@ namespace Wuyuan.Game
         {
             viewLevel = S.Cur;
             viewAll = false;
+            levelShownAt = lastProgressAt = Time.unscaledTime;
+            everSelected = false;
+            activeTip = null;
+            if (tips != null) tips.Hide();
+            sessionTips.Clear();
             ClearHeld();
             HideAction();
             CloseBubble();
@@ -654,6 +661,15 @@ namespace Wuyuan.Game
         {
             chk = S.CheckFor(viewLevel);
             hasLastPreview = false;
+            // 记录最近一次"有进展"的时间（成立的证词数或摆下的东西变了），卡住提示用
+            int okNow = 0;
+            foreach (SegResult sr in chk.Segs) if (sr.Result == EvalResult.Ok) okNow++;
+            if (okNow != lastOkCount || S.Atoms.Count != lastAtomCount)
+            {
+                lastOkCount = okNow;
+                lastAtomCount = S.Atoms.Count;
+                lastProgressAt = Time.unscaledTime;
+            }
             RefreshCells();
             RefreshAtoms();
             RefreshNpcTargets();
@@ -930,6 +946,8 @@ namespace Wuyuan.Game
 
             /* 素材格：每格 109×101，间距 127，整排以 x=684（横条里素材区的中线）为中心，y=907 */
             float startX = Mathf.Max(245f, 29f + 684f - (127f * kinds.Count - 18f) / 2f);   // 左边让出标签牌的位置
+            slotRectByKind.Clear();
+            comboRectById.Clear();
             for (int i = 0; i < SlotCount; i++)
             {
                 bool used = i < kinds.Count;
@@ -939,6 +957,7 @@ namespace Wuyuan.Game
                 string kind = kinds[i];
                 slotKind[i] = kind;
                 UIKit.SetRect((RectTransform)atomBtns[i].transform, startX + 127f * i, 907f, 109f, 101f);
+                slotRectByKind[kind] = new Rect(startX + 127f * i, 907f, 109f, 101f);
 
                 bool held = heldKind == kind;
                 bool free = kind == Kinds.Human;   // "人"免费，可以多放几个当草稿
@@ -989,6 +1008,7 @@ namespace Wuyuan.Game
                 bool held = heldCombo == id;
                 string cardName;
                 Sprite cs2 = ComboArtName.TryGetValue(id, out cardName) ? UIKit.LoadSprite("UI/Library/card_" + cardName + (held ? "_sel" : "")) : null;
+                comboRectById[id] = new Rect(x, y, cw, ch);
                 Image card = UIKit.Box(comboLayer, "Slot_Combo_" + id, x, y, cw, ch, Color.white, true);
                 Color tint = afford ? Color.white : new Color(0.5f, 0.5f, 0.55f, 1f);
                 if (cs2 != null)
@@ -1298,6 +1318,7 @@ namespace Wuyuan.Game
             UpdatePreview();
             UpdateActionButtons();
             RepositionBubble();
+            UpdateTips();
         }
 
         void ClearPreview()
@@ -1518,6 +1539,7 @@ namespace Wuyuan.Game
         {
             ClearHeld();
             HideAction();
+            everSelected = true;
             selWho = who;
             selSeg = seg;
             BuildBubble();
@@ -1544,6 +1566,7 @@ namespace Wuyuan.Game
         {
             if (bubble != null) Destroy(bubble);
             bubble = null;
+            bubbleChipCount = 0;
             if (selSeg < 0 || chk == null) return;
             Level lv = Lv(viewLevel);
             if (selSeg >= lv.Segs.Count) return;
@@ -1563,12 +1586,12 @@ namespace Wuyuan.Game
             bubble = b.gameObject;
             // 正文起点比设计稿略靠下（第一行别碰到名字）。行距按字体实际行高换算成正好 22 像素，最后两行才会落在底图的两条横线上
             const float TextTop = 57f;
-            Text probe = UIKit.Label(b, "Text_Body", body, 19, TextTop, 290, 3000, 15, UIKit.C(0x3A3347));
+            Text probe = UIKit.Label(b, "Text_Body", body, 19, TextTop, 290, 3000, 18, UIKit.C(0x3A3347));
             probe.supportRichText = true;
             probe.lineSpacing = 1f;
             float h1 = PopupUtil.TextHeight(probe);
             // 单行高度：拿一个单字的同字号文字量一次，比读文字生成器的行数可靠
-            Text oneLine = UIKit.Label(b, "Measure", "A", 0, 0, 290, 100, 15, Color.white);
+            Text oneLine = UIKit.Label(b, "Measure", "A", 0, 0, 290, 100, 18, Color.white);
             float baseLine = Mathf.Max(8f, PopupUtil.TextHeight(oneLine));
             Destroy(oneLine.gameObject);
             int n = Mathf.Max(1, Mathf.RoundToInt(h1 / baseLine));
@@ -1599,11 +1622,11 @@ namespace Wuyuan.Game
                 Image nm = UIKit.Box(b, "Img_Speaker", 14, 20, seg.Who == "赵华" ? 97 : 122, 25, Color.white);
                 nm.sprite = nameSp;
             }
-            else UIKit.Label(b, "Text_Speaker", PName(seg.Who).ToUpperInvariant(), 44, 22, 110, 22, 14, UIKit.C(0x3A3347), TextAnchor.MiddleLeft, false);
+            else UIKit.Label(b, "Text_Speaker", PName(seg.Who).ToUpperInvariant(), 44, 22, 110, 22, 16, UIKit.C(0x3A3347), TextAnchor.MiddleLeft, false);
 
             // 步骤：N STEPS IN TOTAL + 小圆点（当前步骤实心）
             int total = idx.Count;
-            UIKit.Label(b, "Text_Steps", total + " STEPS IN TOTAL", 161, 20, 110, 22, 11, UIKit.C(0x8E83A8), TextAnchor.MiddleLeft, false);
+            UIKit.Label(b, "Text_Steps", total + " STEPS", 161, 20, 100, 22, 14, UIKit.C(0x8E83A8), TextAnchor.MiddleLeft, false);
             Sprite on = UIKit.LoadSprite("UI/Map/step_on"), off = UIKit.LoadSprite("UI/Map/step_off");
             for (int i = 0; i < total; i++)
             {
@@ -1624,33 +1647,36 @@ namespace Wuyuan.Game
             if (ok) prog = "All matched";
             else if (seg.Type == SegType.Line) prog = "What the line of sight shows doesn't match";
             else prog = "Matched " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count;
-            Image strip = UIKit.Box(b, "Strip_Below", 0, yBelow, 328, 22, UIKit.C(0x1B1830, 0.8f));
-            UIKit.Label(strip.transform, "Text_Progress", prog, 8, 0, 312, 22, 12, ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080), TextAnchor.MiddleLeft, false);
+            Image strip = UIKit.Box(b, "Strip_Below", 0, yBelow, 328, 28, UIKit.C(0x1B1830, 0.8f));
+            UIKit.Label(strip.transform, "Text_Progress", prog, 8, 0, 312, 28, 15, ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080), TextAnchor.MiddleLeft, false);
 
-            float cx = 0f, cy = yBelow + 28f;
+            float cx = 0f, cy = yBelow + 34f;
+            bubbleChipsY = cy;
             var usedTerms = new HashSet<string>();
             int chips = 0;
             foreach (TermWord tw in NotesData.TermWords)
             {
                 if (chips >= 4 || seg.See.IndexOf(tw.Word, StringComparison.OrdinalIgnoreCase) < 0 || usedTerms.Contains(tw.TermId)) continue;
-                float w = 18 + 8.5f * tw.Word.Length;
-                if (cx + w > 328f) { cx = 0f; cy += 30f; }
+                float w = 22 + 10.5f * tw.Word.Length;
+                if (cx + w > 328f) { cx = 0f; cy += 36f; }
                 usedTerms.Add(tw.TermId);
                 string tid = tw.TermId;
-                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, cy, w, 26, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 14, UIKit.Red);
+                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, cy, w, 30, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 17, UIKit.Red);
                 cx += w + 6; chips++;
             }
             foreach (ComboDef def in ComboLibrary.All)
             {
                 if (chips >= 4 || seg.See.IndexOf(def.Name, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                float w = 18 + 8.5f * def.Name.Length;
-                if (cx + w > 328f) { cx = 0f; cy += 30f; }
+                float w = 22 + 10.5f * def.Name.Length;
+                if (cx + w > 328f) { cx = 0f; cy += 36f; }
                 string cid = def.Id;
-                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, cy, w, 26, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 14, UIKit.Red);
+                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, cy, w, 30, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 17, UIKit.Red);
                 cx += w + 6; chips++;
             }
 
-            bubbleH_ = cy + 32f;
+            bubbleChipCount = chips;
+            bubbleChipsH = cy - bubbleChipsY + 34f;
+            bubbleH_ = cy + 38f;
             RepositionBubble();
         }
 
@@ -1697,6 +1723,8 @@ namespace Wuyuan.Game
             Sprite dot = UIKit.LoadSprite("UI/Map/dot_unlocked");
             Sprite div = UIKit.LoadSprite("UI/Map/divider");
             const float Pitch = 54.5f;
+            drawerRowRects.Clear();
+            drawerRowSegs.Clear();
             int row = 0;
             for (int i = 0; i < lv.Segs.Count; i++)
             {
@@ -1705,14 +1733,16 @@ namespace Wuyuan.Game
                 Segment s = lv.Segs[i];
                 bool ok = chk.Segs[i].Result == EvalResult.Ok;
                 float y = 7f + row * Pitch;
+                drawerRowRects.Add(new Rect(45f + 46f, 216f + 94f + y - 4f, 190f, 54f));   // 引导用：这一行在页面上的位置（不考虑滚动）
+                drawerRowSegs.Add(seg);
 
                 // 状态点：成立的点亮，没成立的暗
                 Image d = UIKit.Box(drawerContent, "Dot_" + (row + 1), 4, y + 3f, 11, 11, Color.white);
                 if (dot != null) d.sprite = dot; else d.color = UIKit.C(0xE8B04A);
                 if (!ok) d.color = new Color(1f, 1f, 1f, 0.3f);
 
-                UIKit.Label(drawerContent, "Text_Name_" + (row + 1), PName(s.Who), 22, y - 1f, 168, 22, 16, ok ? Color.white : UIKit.C(0xD6D2E8), TextAnchor.UpperLeft, false);
-                UIKit.Label(drawerContent, "Text_Place_" + (row + 1), SegLabel(s), 22, y + 19f, 168, 20, 13, UIKit.C(0xA9A4C4), TextAnchor.UpperLeft, false);
+                UIKit.Label(drawerContent, "Text_Name_" + (row + 1), PName(s.Who), 22, y - 1f, 168, 24, 19, ok ? Color.white : UIKit.C(0xD6D2E8), TextAnchor.UpperLeft, false);
+                UIKit.Label(drawerContent, "Text_Place_" + (row + 1), SegLabel(s), 22, y + 21f, 168, 22, 15, UIKit.C(0xA9A4C4), TextAnchor.UpperLeft, false);
 
                 if (div != null)
                 {
@@ -1723,6 +1753,278 @@ namespace Wuyuan.Game
                 row++;
             }
             UIKit.SetContentHeight(drawerContent, Mathf.Max(424f, row * Pitch + 20f));
+        }
+
+        // ==================================================================
+        // 新手引导：什么时候出现、框住什么。画面部分在 Tutorial.cs（TipLayer）
+        // ==================================================================
+
+        sealed class TipDef
+        {
+            public string Id;                     // "~" 开头：只在这次进入地图时有效，不存档
+            public Func<bool> When;               // 出现条件
+            public Func<bool> Done;               // 玩家做到了就自动关闭；null：只靠 Got it 或超时
+            public Func<List<Rect>> Targets;      // 要框住的东西（页面坐标）
+            public Func<string> Text;
+            public string Story;                  // 叙事里的内心旁白（U1~U5），金色斜体；只在第一关显示
+            public float AutoClose;               // >0：显示这么多秒后自动关闭
+        }
+
+        TipLayer tips;
+        List<TipDef> tipDefs;
+        TipDef activeTip;
+        float tipShownAt, tipEndedAt, levelShownAt, lastProgressAt;
+        int lastOkCount, lastAtomCount;
+        bool everSelected;
+        float bubbleChipsY, bubbleChipsH;
+        int bubbleChipCount;
+        readonly Dictionary<string, Rect> slotRectByKind = new Dictionary<string, Rect>();
+        readonly Dictionary<string, Rect> comboRectById = new Dictionary<string, Rect>();
+        readonly List<Rect> drawerRowRects = new List<Rect>();
+        readonly List<int> drawerRowSegs = new List<int>();
+        readonly HashSet<string> sessionTips = new HashSet<string>();
+
+        bool TipSeen(string id) { return id[0] == '~' ? sessionTips.Contains(id) : TipStore.Seen(id); }
+        void TipMark(string id) { if (id[0] == '~') sessionTips.Add(id); else TipStore.Mark(id); }
+
+        static List<Rect> One(Rect r) { return new List<Rect> { r }; }
+
+        Rect CellRectRoot(Pos p)
+        {
+            Vector2 tl = ContentToRoot(p.C * CS, p.R * CS);
+            return new Rect(tl.x, tl.y, CS * scale, CS * scale);
+        }
+
+        List<Rect> FirstNpcRect()
+        {
+            foreach (NpcView v in npcs.Values)
+            {
+                Vector2 c = ContentToRoot(v.Pos.x, v.Pos.y);
+                return One(new Rect(c.x - 40f * scale, c.y - 54f * scale, 80f * scale, 108f * scale));
+            }
+            return new List<Rect>();
+        }
+
+        List<Rect> BubbleChipsRect()
+        {
+            if (bubble == null || bubbleChipCount == 0) return new List<Rect>();
+            RectTransform rt = (RectTransform)bubble.transform;
+            return One(new Rect(rt.anchoredPosition.x, -rt.anchoredPosition.y + bubbleChipsY - 2f, 328f, bubbleChipsH));
+        }
+
+        List<Rect> BubbleRect()
+        {
+            if (bubble == null) return new List<Rect>();
+            RectTransform rt = (RectTransform)bubble.transform;
+            return One(new Rect(rt.anchoredPosition.x, -rt.anchoredPosition.y, BW, Mathf.Max(150f, bubbleH_ - 70f)));
+        }
+
+        List<Rect> SlotRect(string kind)
+        {
+            Rect r;
+            if (kind != null && slotRectByKind.TryGetValue(kind, out r)) return One(r);
+            foreach (Rect any in slotRectByKind.Values) return One(any);
+            return new List<Rect>();
+        }
+
+        List<Rect> PlaceCellRects()
+        {
+            var l = new List<Rect>();
+            int si = selSeg >= 0 ? selSeg : 0;
+            if (chk != null && si < chk.Segs.Count)
+            {
+                int n = 0;
+                foreach (Pos c in chk.Segs[si].Cells) { l.Add(CellRectRoot(c)); if (++n >= 6) break; }
+            }
+            return l;
+        }
+
+        List<Rect> FirstAtomRect()
+        {
+            foreach (Pos p in S.Atoms.Keys) return One(CellRectRoot(p));
+            return new List<Rect>();
+        }
+
+        /// <summary>某种素材放下过、但库存已经 0 了：返回它的键。</summary>
+        string OutOfStockKind()
+        {
+            Dictionary<string, int> rem = S.Remaining();
+            foreach (var kv in slotRectByKind)
+            {
+                if (kv.Key == Kinds.Human) continue;
+                int n;
+                rem.TryGetValue(kv.Key, out n);
+                if (n > 0) continue;
+                foreach (string placed in S.Atoms.Values) if (placed == kv.Key) return kv.Key;
+            }
+            return null;
+        }
+
+        int FirstUnverifiedRow()
+        {
+            if (chk == null) return -1;
+            for (int i = 0; i < drawerRowSegs.Count; i++)
+                if (chk.Segs[drawerRowSegs[i]].Result != EvalResult.Ok) return i;
+            return -1;
+        }
+
+        void BuildTipDefs()
+        {
+            tipDefs = new List<TipDef>
+            {
+                new TipDef
+                {
+                    Id = "goal",
+                    When = () => viewLevel == 0 && S.Atoms.Count == 0 && selSeg < 0 && !everSelected,
+                    Done = () => selSeg >= 0,
+                    Targets = FirstNpcRect,
+                    Text = () => "Goal: place plants and stones so every testimony holds and the scene lights up. Click a person to hear their testimony.",
+                    Story = "Let's hear what Director Zhao saw when he came through the gate at six-forty.",
+                },
+                new TipDef
+                {
+                    Id = "terms",
+                    When = () => selSeg >= 0 && bubbleChipCount > 0 && S.Atoms.Count == 0,
+                    Done = () => selSeg < 0 || heldKind != null || heldCombo != null,
+                    Targets = BubbleChipsRect,
+                    Text = () => "Click a highlighted term to read what it means.",
+                    Story = "A clump of bamboo right beside the path, and a figure behind it? Then the bamboo and the person must have been here...",
+                },
+                new TipDef
+                {
+                    Id = "pick",
+                    When = () => everSelected && heldKind == null && heldCombo == null && S.Atoms.Count == 0,
+                    Done = () => heldKind != null || heldCombo != null || S.Atoms.Count > 0,
+                    Targets = () => SlotRect(Lv(viewLevel).TipKind),
+                    Text = () => "Pick up " + Kinds.DisplayName(Lv(viewLevel).TipKind ?? "石") + " from the bar below. Click the same item again to put it back.",
+                },
+                new TipDef
+                {
+                    Id = "place",
+                    When = () => heldKind != null && S.Atoms.Count == 0,
+                    Done = () => S.Atoms.Count > 0 || heldKind == null,
+                    Targets = PlaceCellRects,
+                    Text = () => "Click a gold cell to place it. Cells along the line of sight are marked when a testimony is open.",
+                },
+                new TipDef
+                {
+                    Id = "pickup",
+                    When = () => S.Atoms.Count >= 1 && heldKind == null && heldCombo == null,
+                    Targets = FirstAtomRect,
+                    Text = () => "Click a placed item to pick it up. Hold it for a moment to rotate or remove it.",
+                    AutoClose = 14f,
+                },
+                new TipDef
+                {
+                    Id = "verified",
+                    When = () => chk != null && chk.Segs.Any(x => x.Result == EvalResult.Ok),
+                    Targets = () => One(new Rect(45f, 216f, 331f, 599f)),
+                    Text = () => "That testimony holds. The person moves on and tells the next one. Click a line here to jump back to any testimony.",
+                    AutoClose = 18f,
+                },
+                new TipDef
+                {
+                    Id = "combo",
+                    When = () => comboRectById.Count > 0 && heldCombo == null,
+                    Done = () => heldCombo != null,
+                    Targets = () => { var l = new List<Rect>(); foreach (Rect r in comboRectById.Values) { l.Add(r); break; } return l; },
+                    Text = () => "New combo unlocked. Click it to take the whole piece from the bar.",
+                    Story = "A Flower Stand is two blooms set side by side. Good thing I kept my notes in the underlined terms.",
+                },
+                new TipDef
+                {
+                    Id = "rotate",
+                    When = () => heldCombo != null,
+                    Done = () => heldCombo == null || heldRot != 0,
+                    Targets = () => { Rect r; return comboRectById.TryGetValue(heldCombo ?? "", out r) ? One(r) : new List<Rect>(); },
+                    Text = () => "Press R or right-click to rotate the piece, then click a cell to place it.",
+                },
+                new TipDef
+                {
+                    Id = "closeup",
+                    When = () => viewLevel == 0 && selSeg == 5,
+                    Done = () => selSeg != 5,
+                    Targets = BubbleRect,
+                    Text = () => "A testimony given up close names exactly what stands there. Use it to decide what the earlier shadows really were.",
+                    Story = "Ms. Zhang walked right up and saw clearly: there was only a Corner Bamboo & Stone in the West Wing Corner.",
+                },
+                new TipDef
+                {
+                    Id = "person",
+                    When = () => viewLevel == 0 && chk != null && chk.Segs.Count > 6 && chk.Segs[6].Result == EvalResult.Ok && slotRectByKind.ContainsKey(Kinds.Human),
+                    Targets = () => SlotRect(Kinds.Human),
+                    Text = () => "Person is free to place. Keep exactly one when the scene is done.",
+                    Story = "The first two shadows turned out to be bamboo and stone. Only the spot behind the Vine Trellis went unchecked up close...",
+                    AutoClose = 20f,
+                },
+                new TipDef
+                {
+                    Id = "stock",
+                    When = () => OutOfStockKind() != null,
+                    Targets = () => SlotRect(OutOfStockKind()),
+                    Text = () => "You are out of " + Kinds.DisplayName(OutOfStockKind() ?? "石") + ". Pick up placed ones to reuse them.",
+                    AutoClose = 12f,
+                },
+                new TipDef
+                {
+                    Id = "view",
+                    When = () => Time.unscaledTime - levelShownAt > 60f && S.Atoms.Count == 0 && selSeg < 0,
+                    Targets = () => One(new Rect(1750f, 170f, 115f, 190f)),
+                    Text = () => "Scroll to zoom and drag empty ground to pan. These buttons fit the map to your screen.",
+                    AutoClose = 15f,
+                },
+                new TipDef
+                {
+                    Id = "~stuck",
+                    When = () => S.Atoms.Count > 0 && Time.unscaledTime - lastProgressAt > 90f && FirstUnverifiedRow() >= 0 && !S.IsLit(Lv(viewLevel)),
+                    Done = () => Time.unscaledTime - lastProgressAt < 1f,
+                    Targets = () => { int i = FirstUnverifiedRow(); return i >= 0 ? One(drawerRowRects[i]) : new List<Rect>(); },
+                    Text = () => "Stuck? Open this testimony and compare it with the grid.",
+                    AutoClose = 20f,
+                },
+            };
+        }
+
+        void UpdateTips()
+        {
+            if (tips == null || chk == null || tipDefs == null) return;
+            if (!app.Cfg.Tips)
+            {
+                if (activeTip != null) { activeTip = null; tips.Hide(); }
+                return;
+            }
+            float now = Time.unscaledTime;
+            if (activeTip != null)
+            {
+                bool done = (activeTip.Done != null && activeTip.Done()) || (activeTip.AutoClose > 0f && now - tipShownAt > activeTip.AutoClose);
+                List<Rect> targets = done ? null : activeTip.Targets();
+                if (done || targets.Count == 0)
+                {
+                    if (done) TipMark(activeTip.Id);
+                    activeTip = null;
+                    tips.Hide();
+                    tipEndedAt = now;
+                    return;
+                }
+                tips.SetTargets(targets);
+                tips.Tick(Time.unscaledDeltaTime, targets[0]);
+                return;
+            }
+
+            if (now - tipEndedAt < 0.5f) return;
+            foreach (TipDef def in tipDefs)
+            {
+                if (TipSeen(def.Id) || !def.When()) continue;
+                List<Rect> targets = def.Targets();
+                if (targets.Count == 0) continue;
+                TipDef shown = def;
+                activeTip = def;
+                tipShownAt = now;
+                tips.Show(def.Id, def.Text(), viewLevel == 0 ? def.Story : null, targets,
+                    () => { TipMark(shown.Id); activeTip = null; tips.Hide(); tipEndedAt = Time.unscaledTime; },
+                    () => { app.Cfg.Tips = false; app.Cfg.Save(); activeTip = null; tips.Hide(); });
+                return;
+            }
         }
 
         /// <summary>人物的显示名（数据里的 Id 是中文键，显示用 Person.Name）。</summary>

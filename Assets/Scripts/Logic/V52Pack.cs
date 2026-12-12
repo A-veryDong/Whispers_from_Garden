@@ -131,15 +131,16 @@ namespace Wuyuan.Logic
                 RewardConfirm = "Continue Inquiry",
                 RewardNote = "I drew a circle behind the vine trellis on the base plan. At six-forty, with the prop crew already off to dinner, who was hiding back here hoping not to be seen?",
                 RewardCombos = new List<string> { "tingqian", "shudai" },
+                TipKind = "竹",
                 People = new List<string> { "赵华", "张子笑" },
                 Segs = new List<Segment>
                 {
                     // Zhao Hua: sees only shadows, all three are line-of-sight testimonies
-                    L("赵华", P(6, 3), 'W', new[] { Touch("竹"), I("人影"), E() }, "South Gate, west",
+                    L("赵华", P(6, 3), 'W', new[] { Touch("竹"), I("人影"), E() }, "South Gate",
                         "I came through the Moon Gate at six-forty, heading for the main hall to check the on-site lighting setup. Just inside the threshold I glanced west. Right beside the path stood a clump of bamboo, with a figure standing behind the bamboo, and the white west wall beyond that. At the time, I figured some kid on the prop crew had skipped dinner to slack off back there."),
-                    L("赵华", P(4, 11), 'W', new[] { G(2), I("坛"), G(1), I("竹"), I("人影"), E() }, "East Window, west",
+                    L("赵华", P(4, 11), 'W', new[] { G(2), I("坛"), G(1), I("竹"), I("人影"), E() }, "East Window",
                         "Lighting was rushing the level check, so I didn't go after him, just headed straight toward the East Corridor. Passing the East Lattice Window, I happened to look out. I remember it clearly... across an open stretch of ground sat a Stone Planter, with nothing placed between that planter and the Bamboo Grove behind it, yet behind the bamboo stood what looked like another figure. Past that, it was pitch black, nothing visible at all."),
-                    L("赵华", P(6, 11), 'W', new[] { G(2), I("花"), G(1), I("架"), I("人影"), E() }, "East Corridor S., west",
+                    L("赵华", P(6, 11), 'W', new[] { G(2), I("花"), G(1), I("架"), I("人影"), E() }, "East Corridor S.",
                         "Seeing that twice in a row felt off, so I stepped back to the South End of the East Corridor for another look west. Set a short distance out from the corridor were some flowers, with a bit of open space left before the Vine Trellis, and tucked behind that Vine Trellis was yet another figure. Dead still, as if they'd heard my footsteps and ducked back there waiting for me to pass. Beyond the trellis, everything disappeared into the dark."),
                     // Zhang Zixiao: walks up close and sees clearly. Her route comes in from the East Corridor and heads west
                     A("张子笑", P(3, 10), "dongshan", new[] { "花台" },

@@ -15,11 +15,14 @@ namespace Wuyuan.Game
         public bool Vibration;
         public bool Sound = true;
         public bool SkipStory;
+        /// <summary>新手引导开关。</summary>
+        public bool Tips = true;
 
         public static GameSettings Load()
         {
             return new GameSettings
             {
+                Tips = PlayerPrefs.GetInt("wuyuan_tips", 1) == 1,
                 Vibration = PlayerPrefs.GetInt("wuyuan_vib", 0) == 1,
                 Sound = PlayerPrefs.GetInt("wuyuan_snd", 1) == 1,
                 SkipStory = PlayerPrefs.GetInt("wuyuan_skip", 0) == 1,
@@ -31,6 +34,7 @@ namespace Wuyuan.Game
             PlayerPrefs.SetInt("wuyuan_vib", Vibration ? 1 : 0);
             PlayerPrefs.SetInt("wuyuan_snd", Sound ? 1 : 0);
             PlayerPrefs.SetInt("wuyuan_skip", SkipStory ? 1 : 0);
+            PlayerPrefs.SetInt("wuyuan_tips", Tips ? 1 : 0);
             PlayerPrefs.Save();
         }
     }
