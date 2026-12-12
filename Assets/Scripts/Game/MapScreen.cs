@@ -36,6 +36,15 @@ namespace Wuyuan.Game
                 case '古': case '磊': case '篁': case '峰': return UIKit.C(0xE9E1CC);
                 case '水': return UIKit.C(0x7FA8B8);
                 case '湾': return UIKit.C(0x8DB6C4);
+                // ---- v5.1 / v5.2 新增的符号 ----
+                case '假': case '坛': case '凳': case '架': return UIKit.C(0xE9E1CC); // 预置景物，底色同空地，上面另画标记
+                case '阶': return UIKit.C(0xD3C097);
+                case '蹬': return UIKit.C(0xB6A47E);
+                case '栏': return UIKit.C(0x8C6A4E);
+                case '靠': return UIKit.C(0x9A7452);
+                case '岸': return UIKit.C(0x8C8C7A);
+                case '井': return UIKit.C(0x6E7F86);
+                case '空': return UIKit.C(0xA8BDCD); // 空窗：比花窗墙浅，视线完全穿过
                 default: return Color.magenta;
             }
         }
@@ -44,7 +53,8 @@ namespace Wuyuan.Game
         {
             switch (s)
             {
-                case '门': case '洞': case '桥': case '窗': case '漏': case '楼': case '厅': case '轩': case '亭': case '台': return s.ToString();
+                case '门': case '洞': case '桥': case '窗': case '漏': case '楼': case '厅': case '轩': case '亭': case '台':
+                case '阶': case '蹬': case '栏': case '靠': case '岸': case '井': case '空': return s.ToString();
                 default: return null;
             }
         }
@@ -62,6 +72,12 @@ namespace Wuyuan.Game
                 case "笋": return UIKit.C(0x8F8F7A);
                 case "矶": return UIKit.C(0x6B7F8F);
                 case "峰": return UIKit.C(0x555555);
+                // ---- v5.2 ----
+                case "人": return UIKit.C(0xC8553D);
+                case "假": return UIKit.C(0x777777);
+                case "坛": return UIKit.C(0xB5688E);
+                case "凳": return UIKit.C(0x9A8F7A);
+                case "架": return UIKit.C(0x7A5C3A);
                 default: return Color.gray;
             }
         }
@@ -143,9 +159,16 @@ namespace Wuyuan.Game
         Vector2 pressPos;
 
         // 物件库
-        readonly Button[] atomBtns = new Button[8];
-        readonly Image[] atomImgs = new Image[8];
-        readonly Text[] atomCounts = new Text[8];
+        /// <summary>物件库里素材格的数量上限：8 种库存素材加上"人"。每关只显示本关可用的那几种。</summary>
+        const int SlotCount = 9;
+        readonly Button[] atomBtns = new Button[SlotCount];
+        readonly Image[] atomImgs = new Image[SlotCount];
+        readonly Text[] atomCounts = new Text[SlotCount];
+        readonly Text[] atomNames = new Text[SlotCount];
+        readonly Image[] atomIcons = new Image[SlotCount];
+        readonly Text[] atomIconTxt = new Text[SlotCount];
+        /// <summary>每个格子当前对应的素材种类（随关卡变化）。</summary>
+        readonly string[] slotKind = new string[SlotCount];
         RectTransform comboContent;
 
         // 抽屉
@@ -294,19 +317,18 @@ namespace Wuyuan.Game
             UIKit.Label(root, "Text_LibraryTitle", "物件库", 1485, 112, 300, 50, 34, Color.white);
             UIKit.Label(root, "Text_Limited", "有限资源", 1485, 180, 300, 32, 22, Color.white);
 
-            float[] cx = { 1485, 1712 };
-            float[] ry = { 232, 353, 476, 596 };
-            for (int i = 0; i < 8; i++)
+            /* 格子先全部建好，位置、名字、图标和数量在 RefreshLibrary 里按本关可用的素材定 */
+            for (int i = 0; i < SlotCount; i++)
             {
-                string kind = Kinds.Atoms[i];
-                float x = cx[i % 2], y = ry[i / 2];
-                Button b = UIKit.Btn(root, "Slot_Atom_" + (i + 1), null, x, y, 178, 95, UIKit.Light, () => ToggleAtom(kind));
+                int idx = i;
+                Button b = UIKit.Btn(root, "Slot_Atom_" + (i + 1), null, 1485, 232, 178, 95, UIKit.Light, () => ToggleAtom(slotKind[idx]));
                 atomBtns[i] = b;
                 atomImgs[i] = b.GetComponent<Image>();
-                UIKit.Label(b.transform, "Name", Kinds.DisplayName(kind), 10, 6, 100, 28, 22, UIKit.Dark);
-                Image sw = UIKit.Box(b.transform, "Icon", 108, 14, 56, 56, Palette.Kind(kind));
-                UIKit.Label(sw.transform, "t", kind, 0, 0, 56, 56, 30, Color.white, TextAnchor.MiddleCenter, false);
-                atomCounts[i] = UIKit.Label(b.transform, "Count", "数量：0", 10, 62, 100, 26, 18, UIKit.Dark);
+                atomNames[i] = UIKit.Label(b.transform, "Name", "", 10, 6, 100, 28, 22, UIKit.Dark);
+                atomIcons[i] = UIKit.Box(b.transform, "Icon", 108, 14, 56, 56, Color.gray);
+                atomIconTxt[i] = UIKit.Label(atomIcons[i].transform, "t", "", 0, 0, 56, 56, 30, Color.white, TextAnchor.MiddleCenter, false);
+                atomCounts[i] = UIKit.Label(b.transform, "Count", "", 10, 62, 100, 26, 18, UIKit.Dark);
+                b.gameObject.SetActive(false);
             }
 
             UIKit.Label(root, "Text_Combo", "组合资源", 1485, 718, 300, 32, 22, Color.white);
@@ -484,6 +506,8 @@ namespace Wuyuan.Game
             {
                 bool exists = i < app.Pack.Levels.Count;
                 bool open = exists && i <= S.Cur;
+                mapBtns[i].gameObject.SetActive(exists);   // 数据里没有这一关就不显示按钮（v5.2 目前只有第 1 关）
+                if (!exists) continue;
                 mapBtns[i].interactable = open;
                 string lit = exists && S.IsLit(Lv(i)) ? " ✓" : "";
                 mapBtnText[i].text = "地图" + (i + 1) + lit;
@@ -629,15 +653,35 @@ namespace Wuyuan.Game
         {
             Dictionary<string, int> rem = S.Remaining();
             Level lv = Lv(viewLevel);
-            for (int i = 0; i < 8; i++)
+
+            /* 本关可用的素材，按固定顺序排：8 种库存素材，最后是"人" */
+            var kinds = new List<string>();
+            foreach (string k in Kinds.Atoms) if (lv.Atoms.Contains(k)) kinds.Add(k);
+            if (lv.Atoms.Contains(Kinds.Human)) kinds.Add(Kinds.Human);
+
+            /* 两列。最多 9 种时行距要压紧，才不会盖到下面的"组合资源" */
+            float[] cx = { 1485, 1712 };
+            int rows = (kinds.Count + 1) / 2;
+            float pitch = rows <= 4 ? 121f : 96f;
+            for (int i = 0; i < SlotCount; i++)
             {
-                string kind = Kinds.Atoms[i];
+                bool used = i < kinds.Count;
+                atomBtns[i].gameObject.SetActive(used);
+                if (!used) { slotKind[i] = null; continue; }
+
+                string kind = kinds[i];
+                slotKind[i] = kind;
+                UIKit.SetRect((RectTransform)atomBtns[i].transform, cx[i % 2], 232 + (i / 2) * pitch, 178, 95);
+                atomNames[i].text = Kinds.DisplayName(kind);
+                atomIcons[i].color = Palette.Kind(kind);
+                atomIconTxt[i].text = kind;
+
+                bool held = heldKind == kind;
+                bool free = kind == Kinds.Human;   // "人"免费，可以多放几个当草稿
                 int n;
                 rem.TryGetValue(kind, out n);
-                bool allowed = lv.Atoms.Contains(kind);
-                bool held = heldKind == kind;
-                atomCounts[i].text = "数量：" + Math.Max(0, n);
-                atomBtns[i].interactable = held || (allowed && n > 0 && S.Editable(lv));
+                atomCounts[i].text = free ? "不限量" : "数量：" + Math.Max(0, n);
+                atomBtns[i].interactable = held || ((free || n > 0) && S.Editable(lv));
                 atomImgs[i].color = held ? UIKit.Accent : UIKit.Light;
             }
 
@@ -835,6 +879,7 @@ namespace Wuyuan.Game
             {
                 string a;
                 if (S.Atoms.TryGetValue(c.P, out a) && a == c.Kind) continue;
+                if (c.Kind == Kinds.Human) continue; // "人"免费，不占库存
                 need[c.Kind] = (need.ContainsKey(c.Kind) ? need[c.Kind] : 0) + 1;
             }
             Dictionary<string, int> rem = S.Remaining();
