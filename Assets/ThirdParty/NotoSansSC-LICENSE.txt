@@ -1,0 +1,7 @@
+Noto Sans SC
+文件：Assets/Resources/Fonts/NotoSansSC.ttf
+来源：https://github.com/google/fonts/tree/main/ofl/notosanssc
+授权：SIL Open Font License 1.1（可免费用于商业项目，可嵌入游戏，不可单独出售字体本身）
+许可证全文：https://openfontlicense.org
+
+说明：这是完整的可变字体，约 17.8 MB。打网页版（WebGL）之前，需要按游戏里实际用到的汉字裁剪，否则包体太大。

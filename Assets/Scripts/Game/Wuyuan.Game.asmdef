@@ -1,0 +1,17 @@
+{
+    "name": "Wuyuan.Game",
+    "rootNamespace": "Wuyuan.Game",
+    "references": [
+        "Wuyuan.Logic",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

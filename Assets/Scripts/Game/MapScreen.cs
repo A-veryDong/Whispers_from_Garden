@@ -1,0 +1,1306 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Wuyuan.Logic;
+
+namespace Wuyuan.Game
+{
+    /// <summary>地图格子、素材的占位色。</summary>
+    public static class Palette
+    {
+        public static Color Fog { get { return UIKit.C(0xBFBFBF); } }
+
+        public static Color Cell(char s)
+        {
+            switch (s)
+            {
+                case '・': return UIKit.C(0xE9E1CC);
+                case '路': return UIKit.C(0xCDBB92);
+                case '廊': return UIKit.C(0xB99F78);
+                case '漏': return UIKit.C(0xB99F78);
+                case '台': return UIKit.C(0xD3C097);
+                case '门': return UIKit.C(0xA9814C);
+                case '洞': return UIKit.C(0x6E5A44);
+                case '桥': return UIKit.C(0xA8814F);
+                case '窗': return UIKit.C(0x7F93A8);
+                case '墙': return UIKit.C(0x5E5E5E);
+                case '楼': return UIKit.C(0x7B5E57);
+                case '厅': return UIKit.C(0x8B6B61);
+                case '轩': return UIKit.C(0x80625A);
+                case '亭': return UIKit.C(0x8A6A5C);
+                case '山': return UIKit.C(0x70806B);
+                case '古': case '磊': case '篁': case '峰': return UIKit.C(0xE9E1CC);
+                case '水': return UIKit.C(0x7FA8B8);
+                case '湾': return UIKit.C(0x8DB6C4);
+                default: return Color.magenta;
+            }
+        }
+
+        public static string Glyph(char s)
+        {
+            switch (s)
+            {
+                case '门': case '洞': case '桥': case '窗': case '漏': case '楼': case '厅': case '轩': case '亭': case '台': return s.ToString();
+                default: return null;
+            }
+        }
+
+        public static Color Kind(string k)
+        {
+            switch (k)
+            {
+                case "石": return UIKit.C(0x9A9A9A);
+                case "竹": return UIKit.C(0x5FAE5F);
+                case "树": return UIKit.C(0x2E7D32);
+                case "花": return UIKit.C(0xE57BAA);
+                case "草": return UIKit.C(0xB7D98F);
+                case "蕉": return UIKit.C(0x86C16A);
+                case "笋": return UIKit.C(0x8F8F7A);
+                case "矶": return UIKit.C(0x6B7F8F);
+                case "峰": return UIKit.C(0x555555);
+                default: return Color.gray;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 地图主界面：顶栏、地图视口、物件库、证词清单抽屉、证词气泡。
+    /// 位置按“大地图界面.png”和各状态图，骨架阶段全部是色块占位。
+    /// </summary>
+    public sealed class MapScreen
+    {
+        const float CS = 100f;               // 一格在地图内容坐标里的边长
+        const float VX = 0f, VY = 136f, VW = 1455f, VH = 944f;
+        const float BW = 470f, BH = 290f;    // 证词气泡尺寸
+
+        sealed class NpcView
+        {
+            public string Who;
+            public RectTransform Rt;
+            public Image Img;
+            public Vector2 Pos;
+            public Vector2 Target;
+            public Color Base;
+        }
+
+        readonly GameApp app;
+        readonly RectTransform root;
+        GameSession S { get { return app.Session; } }
+        Engine E { get { return app.Engine; } }
+        MapData M { get { return app.Pack.Map; } }
+        Level Lv(int i) { return app.Pack.Levels[i]; }
+
+        // 顶栏
+        readonly Button[] mapBtns = new Button[5];
+        readonly Image[] mapBtnImg = new Image[5];
+        readonly Text[] mapBtnText = new Text[5];
+        Image btnAllImg, btnCurImg;
+
+        // 地图
+        RectTransform viewport, content;
+        RectTransform cellLayer, presetLayer, hlLayer, atomLayer, previewLayer, routeLayer, npcLayer, fxLayer, actionLayer;
+        Image[,] cellImg;
+        Text[,] cellTxt;
+        readonly Dictionary<string, NpcView> npcs = new Dictionary<string, NpcView>();
+        Canvas canvas;
+
+        // 镜头
+        int viewLevel;
+        bool viewAll;
+        float scale = 1f, tScale = 1f;
+        Vector2 offset, tOffset;
+
+        // 手里拿着的
+        string heldKind, heldCombo;
+        int heldRot;
+        bool hasLastPreview;
+        Pos lastPreviewCell;
+        int lastPreviewRot = -1;
+
+        // 选中的人物和证词
+        string selWho;
+        int selSeg = -1;
+        GameObject bubble;
+        RectTransform bubbleTail;
+
+        // 底图：Resources/Maps/map_base_p1.png … p5.png，有的话盖住色块，格子仍然只负责逻辑
+        RectTransform baseLayer;
+        bool[] partHasBase;
+        readonly List<KeyValuePair<GameObject, MapCell>> presetMarks = new List<KeyValuePair<GameObject, MapCell>>();
+
+        // 长按操作
+        List<Pos> actionCells;
+        string actionCombo;
+        Button btnRemove, btnRotate;
+
+        // 点击和拖动
+        bool pressing, dragged, longHandled;
+        float pressT;
+        Vector2 pressPos;
+
+        // 物件库
+        readonly Button[] atomBtns = new Button[8];
+        readonly Image[] atomImgs = new Image[8];
+        readonly Text[] atomCounts = new Text[8];
+        RectTransform comboContent;
+
+        // 抽屉
+        GameObject drawer;
+        RectTransform drawerContent;
+        bool drawerOpen;
+
+        LevelCheck chk;
+        int npcLevel = -1;
+        static readonly string[] CnNum = { "一", "二", "三", "四", "五", "六", "七", "八", "九" };
+
+        public MapScreen(GameApp app, RectTransform root)
+        {
+            this.app = app;
+            this.root = root;
+            canvas = app.ScreenRoot.GetComponentInParent<Canvas>();
+            Build();
+        }
+
+        // ==================================================================
+        // 搭界面
+        // ==================================================================
+
+        void Build()
+        {
+            UIKit.Box(root, "Bg", 0, 0, 1920, 1080, UIKit.Bg, true);
+            BuildViewport();
+            BuildBars();
+            BuildLibrary();
+            BuildActionButtons();
+            BuildDrawer();
+        }
+
+        RectTransform Layer(string name)
+        {
+            return UIKit.Rect(content, name, 0, 0, content.sizeDelta.x, content.sizeDelta.y);
+        }
+
+        void BuildViewport()
+        {
+            viewport = UIKit.Rect(root, "Area_Map", VX, VY, VW, VH);
+            var vbg = viewport.gameObject.AddComponent<Image>();
+            vbg.color = UIKit.Bg;
+            vbg.raycastTarget = false;
+            viewport.gameObject.AddComponent<RectMask2D>();
+
+            Image catcher = UIKit.Box(viewport, "InputCatcher", 0, 0, VW, VH, new Color(0, 0, 0, 0), true);
+            catcher.gameObject.AddComponent<MapInput>().Owner = this;
+
+            content = UIKit.Rect(viewport, "Content", 0, 0, M.Cols * CS, M.Rows * CS);
+            baseLayer = Layer("Base");
+            cellLayer = Layer("Cells");
+            presetLayer = Layer("Presets");
+            hlLayer = Layer("Highlights");
+            atomLayer = Layer("Atoms");
+            previewLayer = Layer("Preview");
+            actionLayer = Layer("Action");
+            routeLayer = Layer("Routes");
+            npcLayer = Layer("Npcs");
+            fxLayer = Layer("Fx");
+
+            BuildBaseImages();
+
+            cellImg = new Image[M.Rows, M.Cols];
+            cellTxt = new Text[M.Rows, M.Cols];
+            for (int r = 0; r < M.Rows; r++)
+                for (int c = 0; c < M.Cols; c++)
+                {
+                    MapCell cell = M.Cells[r, c];
+                    if (cell == null) continue;
+                    Image img = UIKit.Box(cellLayer, "c", c * CS, r * CS, CS - 2, CS - 2, Palette.Cell(cell.Sym));
+                    cellImg[r, c] = img;
+                    string g = Palette.Glyph(cell.Sym);
+                    if (g != null) cellTxt[r, c] = UIKit.Label(img.transform, "g", g, 0, 0, CS - 2, CS - 2, 36, UIKit.C(0xFFFFFF, 0.85f), TextAnchor.MiddleCenter, false);
+
+                    SymbolInfo si = SymbolTable.Get(cell.Sym);
+                    if (si.Preset != null)
+                    {
+                        string k = si.Preset;
+                        Color pc = Palette.Kind(k) * 0.8f;
+                        pc.a = 1f;
+                        Image m = UIKit.Box(presetLayer, "preset", c * CS + 12, r * CS + 12, CS - 26, CS - 26, pc);
+                        UIKit.Label(m.transform, "t", cell.Sym.ToString(), 0, 0, CS - 26, CS - 26, 40, Color.white, TextAnchor.MiddleCenter, false);
+                        presetMarks.Add(new KeyValuePair<GameObject, MapCell>(m.gameObject, cell));
+                    }
+                }
+        }
+
+        /// <summary>
+        /// 每个 part 可以有一张底图：Resources/Maps/map_base_p1.png … p5.png，
+        /// 尺寸 = 格子数 × 每格像素，铺在这个 part 所在的格子上。有底图的 part，色块地块和预置景物标记会隐藏，
+        /// 但格子仍然负责摆放、视线、区域这些逻辑。建筑、假山这类跨多格的东西直接画在底图里。
+        /// </summary>
+        void BuildBaseImages()
+        {
+            partHasBase = new bool[M.Parts.Count];
+            for (int i = 0; i < M.Parts.Count; i++)
+            {
+                PartDef p = M.Parts[i];
+                Texture2D tex = Resources.Load<Texture2D>("Maps/map_base_" + p.Key.ToLowerInvariant());
+                if (tex == null) continue;
+                partHasBase[i] = true;
+                Image img = UIKit.Box(baseLayer, "base_" + p.Key, p.OriginC * CS, p.OriginR * CS, p.W * CS, p.H * CS, Color.white);
+                img.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+            }
+        }
+
+        void BuildBars()
+        {
+            UIKit.Box(root, "Panel_TopBar", 0, 0, 1920, 90, UIKit.TopBar, true);
+            UIKit.Btn(root, "Btn_Back", "←", 14, 21, 45, 45, UIKit.C(0xAAAAAA), OnBack, 32);
+
+            float[] mx = { 446, 597, 748, 899, 1050 };
+            for (int i = 0; i < 5; i++)
+            {
+                int idx = i;
+                Button b = UIKit.Btn(root, "Btn_Map" + (i + 1), "地图" + (i + 1), mx[i], 20, 113, 56, UIKit.Light, () => SelectLevel(idx), 24);
+                mapBtns[i] = b;
+                mapBtnImg[i] = b.GetComponent<Image>();
+                mapBtnText[i] = b.GetComponentInChildren<Text>();
+            }
+
+            UIKit.RoundBtn(root, "Btn_Book", "造景\n之书", 1485, 17, 58, UIKit.Light, () => BookPopup.Show(app), 17);
+            UIKit.RoundBtn(root, "Btn_Playbook", "玩法", 1582, 17, 58, UIKit.Light, () => PlaybookPopup.Show(app), 19);
+            UIKit.RoundBtn(root, "Btn_Recap", "剧情\n回放", 1665, 17, 58, UIKit.Light, () => RecapPopup.Show(app), 17);
+            UIKit.RoundBtn(root, "Btn_Reset", "重置", 1752, 17, 58, UIKit.Light, OnReset, 19);
+            UIKit.RoundBtn(root, "Btn_Settings", "设置", 1833, 17, 58, UIKit.Light, () => SettingsPopup.Show(app), 19);
+
+            UIKit.Box(root, "Panel_SubBar", 0, 90, 1455, 46, UIKit.SubBar, true);
+            Button va = UIKit.Btn(root, "Btn_ViewAll", "全局视角", 674, 95, 112, 38, UIKit.Light, OnViewAll, 20);
+            Button vc = UIKit.Btn(root, "Btn_ViewCurrent", "当前关卡", 823, 95, 112, 38, UIKit.Light, OnViewCurrent, 20);
+            btnAllImg = va.GetComponent<Image>();
+            btnCurImg = vc.GetComponent<Image>();
+
+            UIKit.Btn(root, "Tab_Testimony", "证词\n清单", 0, 142, 53, 56, UIKit.Panel, ToggleDrawer, 18, Color.white);
+            Image comp = UIKit.Disc(root, "Img_Compass", 1377, 138, 64, UIKit.C(0xF0F0F0));
+            UIKit.Label(comp.transform, "N", "N", 0, 2, 64, 24, 18, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            UIKit.Label(comp.transform, "S", "S", 0, 38, 64, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
+            UIKit.Label(comp.transform, "W", "W", 4, 20, 24, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
+            UIKit.Label(comp.transform, "E", "E", 36, 20, 24, 24, 14, UIKit.C(0x808080), TextAnchor.MiddleCenter, false);
+        }
+
+        void BuildLibrary()
+        {
+            UIKit.Box(root, "Panel_Library", 1455, 90, 465, 990, UIKit.Panel, true);
+            UIKit.Label(root, "Text_LibraryTitle", "物件库", 1485, 112, 300, 50, 34, Color.white);
+            UIKit.Label(root, "Text_Limited", "有限资源", 1485, 180, 300, 32, 22, Color.white);
+
+            float[] cx = { 1485, 1712 };
+            float[] ry = { 232, 353, 476, 596 };
+            for (int i = 0; i < 8; i++)
+            {
+                string kind = Kinds.Atoms[i];
+                float x = cx[i % 2], y = ry[i / 2];
+                Button b = UIKit.Btn(root, "Slot_Atom_" + (i + 1), null, x, y, 178, 95, UIKit.Light, () => ToggleAtom(kind));
+                atomBtns[i] = b;
+                atomImgs[i] = b.GetComponent<Image>();
+                UIKit.Label(b.transform, "Name", Kinds.DisplayName(kind), 10, 6, 100, 28, 22, UIKit.Dark);
+                Image sw = UIKit.Box(b.transform, "Icon", 108, 14, 56, 56, Palette.Kind(kind));
+                UIKit.Label(sw.transform, "t", kind, 0, 0, 56, 56, 30, Color.white, TextAnchor.MiddleCenter, false);
+                atomCounts[i] = UIKit.Label(b.transform, "Count", "数量：0", 10, 62, 100, 26, 18, UIKit.Dark);
+            }
+
+            UIKit.Label(root, "Text_Combo", "组合资源", 1485, 718, 300, 32, 22, Color.white);
+            UIKit.VScroll(root, "Scroll_Combo", 1485, 768, 405, 307, out comboContent);
+        }
+
+        void BuildActionButtons()
+        {
+            btnRemove = UIKit.RoundBtn(root, "Btn_Remove", "✕", 0, 0, 44, UIKit.Light, OnRemoveAction, 26);
+            btnRotate = UIKit.RoundBtn(root, "Btn_Rotate", "↻", 0, 0, 44, UIKit.Light, OnRotateAction, 26);
+            btnRemove.gameObject.SetActive(false);
+            btnRotate.gameObject.SetActive(false);
+        }
+
+        void BuildDrawer()
+        {
+            RectTransform d = UIKit.Rect(root, "Drawer", 0, 0, 451, 1080);
+            var img = d.gameObject.AddComponent<Image>();
+            img.color = UIKit.Panel;
+            img.raycastTarget = true;
+            UIKit.VScroll(d, "Scroll", 0, 30, 451, 1020, out drawerContent);
+            drawer = d.gameObject;
+            drawer.SetActive(false);
+        }
+
+        // ==================================================================
+        // 进入和镜头
+        // ==================================================================
+
+        public void OnShow()
+        {
+            viewLevel = S.Cur;
+            viewAll = false;
+            ClearHeld();
+            HideAction();
+            CloseBubble();
+            CloseDrawer();
+            BuildNpcs();
+            FitPart(viewLevel, true);
+            Refresh();
+            if (!S.Ended && S.IsLit(S.CurrentLevel) && !S.StoryDone.Contains(S.Cur))
+                app.StartCoroutine(DelayedStory(S.Cur));
+        }
+
+        void Apply()
+        {
+            content.localScale = new Vector3(scale, scale, 1f);
+            content.anchoredPosition = offset;
+        }
+
+        void FitRect(float x0, float y0, float w, float h, bool instant)
+        {
+            float s = Mathf.Min(VW * 0.92f / w, VH * 0.92f / h);
+            tScale = s;
+            tOffset = new Vector2((VW - w * s) / 2f - x0 * s, y0 * s - (VH - h * s) / 2f);
+            if (instant) { scale = tScale; offset = tOffset; Apply(); }
+        }
+
+        void FitPart(int levelIndex, bool instant)
+        {
+            PartDef p = M.Parts[Lv(levelIndex).Part];
+            FitRect(p.OriginC * CS, p.OriginR * CS, p.W * CS, p.H * CS, instant);
+        }
+
+        void FitAll(bool instant)
+        {
+            FitRect(0, 0, M.Cols * CS, M.Rows * CS, instant);
+        }
+
+        void OnViewAll()
+        {
+            viewAll = true;
+            FitAll(false);
+            RefreshTopBar();
+        }
+
+        void OnViewCurrent()
+        {
+            SelectLevel(S.Cur);
+        }
+
+        public void SelectLevel(int i)
+        {
+            if (i > S.Cur) { app.Toast("这一处还盖着雾，要先走到这里。", true); return; }
+            viewLevel = i;
+            viewAll = false;
+            ClearHeld();
+            HideAction();
+            CloseBubble();
+            BuildNpcs();
+            FitPart(i, false);
+            Refresh();
+        }
+
+        /// <summary>屏幕坐标 → 地图格子。</summary>
+        bool CellAt(Vector2 screen, out Pos cell)
+        {
+            Vector2 l;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(content, screen, null, out l);
+            int c = Mathf.FloorToInt(l.x / CS), r = Mathf.FloorToInt(-l.y / CS);
+            cell = new Pos(r, c);
+            return r >= 0 && r < M.Rows && c >= 0 && c < M.Cols && M.Cells[r, c] != null;
+        }
+
+        /// <summary>地图内容坐标（x, 向下的 y）→ 页面坐标（和 Figma 的 X、Y 同一套）。</summary>
+        Vector2 ContentToRoot(float px, float pyDown)
+        {
+            return new Vector2(VX + offset.x + px * scale, VY - offset.y + pyDown * scale);
+        }
+
+        // ==================================================================
+        // 刷新
+        // ==================================================================
+
+        public void Refresh()
+        {
+            chk = S.CheckFor(viewLevel);
+            hasLastPreview = false;
+            RefreshCells();
+            RefreshAtoms();
+            RefreshNpcTargets();
+            RefreshRoutes();
+            RefreshHighlights();
+            RefreshLibrary();
+            RefreshTopBar();
+            if (drawerOpen) RefreshDrawer();
+            if (bubble != null) BuildBubble();
+        }
+
+        bool InViewPart(Pos p)
+        {
+            MapCell c = M.CellAt(p);
+            return c != null && c.Parts.Count == 1 && c.Parts[0] == Lv(viewLevel).Part;
+        }
+
+        void RefreshCells()
+        {
+            bool holding = heldKind != null || heldCombo != null;
+            int part = Lv(viewLevel).Part;
+            for (int r = 0; r < M.Rows; r++)
+                for (int c = 0; c < M.Cols; c++)
+                {
+                    Image img = cellImg[r, c];
+                    if (img == null) continue;
+                    MapCell cell = M.Cells[r, c];
+                    bool seen = cell.Parts.Any(p => p <= S.Cur);
+                    bool hasBase = cell.Parts.Any(p => partHasBase[p]);
+                    Color col = !seen ? Palette.Fog : hasBase ? new Color(0, 0, 0, 0) : Palette.Cell(cell.Sym);
+                    if (seen && holding)
+                    {
+                        Slot sl = E.SlotOf(r, c, part);
+                        if (sl != Slot.None && !S.Atoms.ContainsKey(new Pos(r, c)))
+                            col = hasBase ? UIKit.C(0x6FCF6F, 0.35f) : Color.Lerp(col, UIKit.C(0x6FCF6F), 0.28f);
+                    }
+                    img.color = col;
+                    if (cellTxt[r, c] != null) cellTxt[r, c].enabled = seen && !hasBase;
+                }
+            foreach (var kv in presetMarks)
+                kv.Key.SetActive(!kv.Value.Parts.Any(p => partHasBase[p]));
+        }
+
+        void RefreshAtoms()
+        {
+            UIKit.ClearChildren(atomLayer);
+            foreach (var kv in S.Atoms)
+            {
+                Image m = UIKit.Box(atomLayer, "atom", kv.Key.C * CS + 12, kv.Key.R * CS + 12, CS - 26, CS - 26, Palette.Kind(kv.Value));
+                UIKit.Label(m.transform, "t", kv.Value, 0, 0, CS - 26, CS - 26, 44, Color.white, TextAnchor.MiddleCenter, false);
+            }
+        }
+
+        void RefreshTopBar()
+        {
+            for (int i = 0; i < 5; i++)
+            {
+                bool exists = i < app.Pack.Levels.Count;
+                bool open = exists && i <= S.Cur;
+                mapBtns[i].interactable = open;
+                string lit = exists && S.IsLit(Lv(i)) ? " ✓" : "";
+                mapBtnText[i].text = "地图" + (i + 1) + lit;
+                mapBtnImg[i].color = open && !viewAll && viewLevel == i ? UIKit.Accent : UIKit.Light;
+            }
+            btnAllImg.color = viewAll ? UIKit.Accent : UIKit.Light;
+            btnCurImg.color = !viewAll && viewLevel == S.Cur ? UIKit.Accent : UIKit.Light;
+        }
+
+        // ------------------------------------------------------------------
+        // 人物、路线、高亮
+        // ------------------------------------------------------------------
+
+        Vector2 CellCenter(Pos p)
+        {
+            return new Vector2(p.C * CS + CS / 2f, p.R * CS + CS / 2f);
+        }
+
+        void BuildNpcs()
+        {
+            UIKit.ClearChildren(npcLayer);
+            npcs.Clear();
+            npcLevel = viewLevel;
+            Level lv = Lv(viewLevel);
+            foreach (string who in lv.People)
+            {
+                string w = who;
+                Color pc;
+                if (!ColorUtility.TryParseHtmlString(app.Pack.PersonById(w).Color, out pc)) pc = UIKit.Dark;
+                Image img = UIKit.Disc(npcLayer, "Npc_" + w, 0, 0, 64, pc, true);
+                var rt = img.rectTransform;
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                Button b = UIKit.MakeButton(img);
+                b.onClick.AddListener(() => SelectPerson(w));
+                UIKit.Label(img.transform, "t", w, -10, 0, 84, 64, 26, Color.white, TextAnchor.MiddleCenter, false);
+                var v = new NpcView { Who = w, Rt = rt, Img = img, Base = pc };
+                npcs[w] = v;
+            }
+            RefreshNpcTargets();
+            foreach (NpcView v in npcs.Values) v.Pos = v.Target;
+        }
+
+        Pos LatestFrom(Level lv, string who)
+        {
+            List<int> idx = lv.SegsOf(who);
+            int n = Math.Max(1, S.ShownOf(lv, who));
+            return lv.Segs[idx[n - 1]].From;
+        }
+
+        void RefreshNpcTargets()
+        {
+            if (npcLevel != viewLevel) BuildNpcs();
+            Level lv = Lv(viewLevel);
+            foreach (NpcView v in npcs.Values) v.Target = CellCenter(LatestFrom(lv, v.Who));
+        }
+
+        void Dash(Vector2 a, Vector2 b, Color col)
+        {
+            const float dash = 24f, gap = 16f, th = 8f;
+            bool horiz = Mathf.Abs(b.y - a.y) < 0.01f;
+            float len = horiz ? Mathf.Abs(b.x - a.x) : Mathf.Abs(b.y - a.y);
+            float dir = horiz ? Mathf.Sign(b.x - a.x) : Mathf.Sign(b.y - a.y);
+            for (float t = 0; t < len; t += dash + gap)
+            {
+                float l = Mathf.Min(dash, len - t);
+                float x = horiz ? (dir > 0 ? a.x + t : a.x - t - l) : a.x - th / 2f;
+                float y = horiz ? a.y - th / 2f : (dir > 0 ? a.y + t : a.y - t - l);
+                UIKit.Box(routeLayer, "d", x, y, horiz ? l : th, horiz ? th : l, col);
+            }
+        }
+
+        void RefreshRoutes()
+        {
+            UIKit.ClearChildren(routeLayer);
+            Level lv = Lv(viewLevel);
+            foreach (string who in lv.People)
+            {
+                Color pc;
+                ColorUtility.TryParseHtmlString(app.Pack.PersonById(who).Color, out pc);
+                List<int> idx = lv.SegsOf(who);
+                int n = S.ShownOf(lv, who);
+                var pts = new List<Vector2>();
+                for (int i = 0; i < n; i++) pts.Add(CellCenter(lv.Segs[idx[i]].From));
+                if (who == selWho)
+                {
+                    Color dc = pc; dc.a = 0.9f;
+                    for (int i = 0; i + 1 < pts.Count; i++)
+                    {
+                        Vector2 a = pts[i], b = pts[i + 1];
+                        if (Mathf.Abs(a.x - b.x) > 0.01f && Mathf.Abs(a.y - b.y) > 0.01f)
+                        {
+                            var corner = new Vector2(b.x, a.y);
+                            Dash(a, corner, dc);
+                            Dash(corner, b, dc);
+                        }
+                        else Dash(a, b, dc);
+                    }
+                    foreach (Vector2 p in pts) UIKit.Disc(routeLayer, "dot", p.x - 20, p.y - 20, 40, dc);
+                }
+                else
+                {
+                    foreach (Vector2 p in pts)
+                    {
+                        Color sc = pc; sc.a = 0.9f;
+                        UIKit.Disc(routeLayer, "dot", p.x - CS / 2f + 10, p.y - CS / 2f + 10, 18, sc);
+                    }
+                }
+            }
+        }
+
+        void RefreshHighlights()
+        {
+            UIKit.ClearChildren(hlLayer);
+            PartDef p = M.Parts[Lv(viewLevel).Part];
+            float fx = p.OriginC * CS, fy = p.OriginR * CS, fw = p.W * CS, fh = p.H * CS;
+            Color fc = UIKit.C(0xB0703A, 0.9f);
+            UIKit.Box(hlLayer, "frame", fx - 4, fy - 4, fw + 8, 8, fc);
+            UIKit.Box(hlLayer, "frame", fx - 4, fy + fh - 4, fw + 8, 8, fc);
+            UIKit.Box(hlLayer, "frame", fx - 4, fy - 4, 8, fh + 8, fc);
+            UIKit.Box(hlLayer, "frame", fx + fw - 4, fy - 4, 8, fh + 8, fc);
+
+            if (selSeg < 0 || chk == null || selSeg >= chk.Segs.Count) return;
+            Segment seg = Lv(viewLevel).Segs[selSeg];
+            SegResult res = chk.Segs[selSeg];
+            Color col = seg.Type == SegType.Line ? UIKit.C(0xC9AE78, 0.7f) : UIKit.C(0xE59AA6, 0.6f);
+            int k = 1;
+            foreach (Pos c in res.Cells)
+            {
+                Image h = UIKit.Box(hlLayer, "hl", c.C * CS, c.R * CS, CS - 2, CS - 2, col);
+                if (seg.Type == SegType.Line)
+                    UIKit.Label(h.transform, "n", k.ToString(), 6, 2, 40, 30, 22, UIKit.Dark, TextAnchor.UpperLeft, false);
+                k++;
+            }
+            Vector2 f = CellCenter(seg.From);
+            UIKit.Box(hlLayer, "from", f.x - CS / 2f, f.y - CS / 2f, CS - 2, 6, Color.white);
+        }
+
+        // ------------------------------------------------------------------
+        // 物件库
+        // ------------------------------------------------------------------
+
+        void RefreshLibrary()
+        {
+            Dictionary<string, int> rem = S.Remaining();
+            Level lv = Lv(viewLevel);
+            for (int i = 0; i < 8; i++)
+            {
+                string kind = Kinds.Atoms[i];
+                int n;
+                rem.TryGetValue(kind, out n);
+                bool allowed = lv.Atoms.Contains(kind);
+                bool held = heldKind == kind;
+                atomCounts[i].text = "数量：" + Math.Max(0, n);
+                atomBtns[i].interactable = held || (allowed && n > 0 && S.Editable(lv));
+                atomImgs[i].color = held ? UIKit.Accent : UIKit.Light;
+            }
+
+            UIKit.ClearChildren(comboContent);
+            int row = 0;
+            foreach (ComboDef def in ComboLibrary.All)
+            {
+                if (!S.Unlocked.Contains(def.Id)) continue;
+                string id = def.Id;
+                bool afford = CanAfford(def, rem);
+                bool held = heldCombo == id;
+                Button b = UIKit.Btn(comboContent, "Slot_Combo_" + id, null, 0, row * 118, 405, 95,
+                    held ? UIKit.Accent : (afford ? UIKit.Light : UIKit.C(0x9C9C9C)), () => ToggleCombo(id));
+                UIKit.Label(b.transform, "Name", def.Name, 120, 8, 270, 34, 26, UIKit.Dark);
+                UIKit.Label(b.transform, "Desc", Composition(def), 120, 48, 270, 30, 20, UIKit.C(0x505050));
+                DrawMini(b.transform, S.ComboFootprint(id, 0, false), 14, 14, 20);
+                row++;
+            }
+            UIKit.SetContentHeight(comboContent, Mathf.Max(307f, row * 118f));
+        }
+
+        static string Composition(ComboDef def)
+        {
+            var counts = new List<KeyValuePair<string, int>>();
+            foreach (ComboCell c in def.Cells)
+            {
+                int i = counts.FindIndex(x => x.Key == c.Kind);
+                if (i < 0) counts.Add(new KeyValuePair<string, int>(c.Kind, 1));
+                else counts[i] = new KeyValuePair<string, int>(c.Kind, counts[i].Value + 1);
+            }
+            return string.Join(" ", counts.Select(x => Kinds.DisplayName(x.Key) + "×" + x.Value));
+        }
+
+        bool CanAfford(ComboDef def, Dictionary<string, int> rem)
+        {
+            foreach (var g in def.Cells.GroupBy(c => c.Kind))
+            {
+                int have;
+                rem.TryGetValue(g.Key, out have);
+                if (have < g.Count()) return false;
+            }
+            return true;
+        }
+
+        /// <summary>用色块画出组合的形状。</summary>
+        public static void DrawMini(Transform parent, List<ComboCell> cells, float x, float y, float cs)
+        {
+            foreach (ComboCell c in cells)
+                UIKit.Box(parent, "mini", x + c.C * (cs + 2), y + c.R * (cs + 2), cs, cs, Palette.Kind(c.Kind));
+        }
+
+        void ToggleAtom(string kind)
+        {
+            if (heldKind == kind) ClearHeld();
+            else { heldKind = kind; heldCombo = null; heldRot = 0; }
+            HideAction();
+            RefreshLibrary();
+            RefreshCells();
+        }
+
+        void ToggleCombo(string id)
+        {
+            ComboDef def = ComboLibrary.ById[id];
+            if (heldCombo == id) { ClearHeld(); }
+            else
+            {
+                if (!CanAfford(def, S.Remaining()))
+                {
+                    app.Toast("素材不够整块摆下。可以共用已经摆好的同种素材，在地图上直接摆单件。", true);
+                    return;
+                }
+                heldCombo = id; heldKind = null; heldRot = 0;
+            }
+            HideAction();
+            RefreshLibrary();
+            RefreshCells();
+        }
+
+        void ClearHeld()
+        {
+            bool changed = heldKind != null || heldCombo != null;
+            heldKind = null;
+            heldCombo = null;
+            heldRot = 0;
+            ClearPreview();
+            if (changed && chk != null) { RefreshLibrary(); RefreshCells(); }
+        }
+
+        // ==================================================================
+        // 鼠标操作
+        // ==================================================================
+
+        public void PointerDown(PointerEventData e)
+        {
+            if (e.button == PointerEventData.InputButton.Right) { RotateHeld(); return; }
+            if (e.button != PointerEventData.InputButton.Left) return;
+            pressing = true;
+            dragged = false;
+            longHandled = false;
+            pressT = Time.unscaledTime;
+            pressPos = e.position;
+        }
+
+        public void PointerDrag(PointerEventData e)
+        {
+            if (!pressing || e.button != PointerEventData.InputButton.Left) return;
+            if (!dragged && (e.position - pressPos).sqrMagnitude < 64f) return;
+            dragged = true;
+            offset += e.delta / canvas.scaleFactor;
+            tOffset = offset;
+            tScale = scale;
+            Apply();
+        }
+
+        public void PointerUp(PointerEventData e)
+        {
+            if (e.button != PointerEventData.InputButton.Left || !pressing) return;
+            pressing = false;
+            if (dragged || longHandled) return;
+            Click(e.position);
+        }
+
+        public void PointerScroll(PointerEventData e)
+        {
+            Vector2 m;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, e.position, null, out m);
+            float s2 = Mathf.Clamp(scale * (1f + e.scrollDelta.y * 0.1f), 0.12f, 2.5f);
+            float px = (m.x - offset.x) / scale, py = (m.y - offset.y) / scale;
+            scale = tScale = s2;
+            offset = tOffset = new Vector2(m.x - px * s2, m.y - py * s2);
+            Apply();
+        }
+
+        void Click(Vector2 screen)
+        {
+            if (drawerOpen) { CloseDrawer(); return; }
+            if (actionCells != null) { HideAction(); return; }
+            Pos cell;
+            bool inMap = CellAt(screen, out cell);
+            if (heldKind != null || heldCombo != null)
+            {
+                if (inMap) TryPlace(cell);
+                return;
+            }
+            /* 手里没东西时，点一下已经摆好的素材：拿起它（等于取消这次摆放）。回改已点亮的关也一样。 */
+            if (inMap && S.Atoms.ContainsKey(cell) && InViewPart(cell) && S.Editable(Lv(viewLevel)))
+            {
+                PickUp(cell);
+                return;
+            }
+            if (bubble != null) CloseBubble();
+        }
+
+        void PickUp(Pos cell)
+        {
+            string kind = S.Atoms[cell];
+            S.Remove(new[] { cell });
+            heldKind = kind;
+            heldCombo = null;
+            heldRot = 0;
+            List<GameEvent> ev = S.Progress();
+            app.SaveNow();
+            app.Toast("拿起了" + Kinds.DisplayName(kind) + "：点格子放到别处，或再点物件库里同一项放回。");
+            AfterChange(ev);
+        }
+
+        void RotateHeld()
+        {
+            if (heldCombo == null) return;
+            heldRot = (heldRot + 1) % 4;
+        }
+
+        void TryPlace(Pos cell)
+        {
+            List<AtomAt> cells = heldKind != null
+                ? new List<AtomAt> { new AtomAt(cell, heldKind) }
+                : S.HeldCells(heldCombo, heldRot, false, cell);
+            if (!S.Drop(cells, viewLevel))
+            {
+                app.Toast(WhyNot(cells), true);
+                return;
+            }
+            List<GameEvent> ev = S.Progress();
+            app.SaveNow();
+            ClearHeld();   // 放下之后手里不再拿东西，可以直接点已摆的素材来取消
+            AfterChange(ev);
+        }
+
+        string WhyNot(List<AtomAt> cells)
+        {
+            Level lv = Lv(viewLevel);
+            if (!S.Editable(lv)) return "这一关还没有走到。";
+            var need = new Dictionary<string, int>();
+            foreach (AtomAt c in cells)
+            {
+                string a;
+                if (S.Atoms.TryGetValue(c.P, out a) && a == c.Kind) continue;
+                need[c.Kind] = (need.ContainsKey(c.Kind) ? need[c.Kind] : 0) + 1;
+            }
+            Dictionary<string, int> rem = S.Remaining();
+            foreach (var kv in need)
+            {
+                int have; rem.TryGetValue(kv.Key, out have);
+                if (have < kv.Value) return "素材不够了。";
+            }
+            foreach (AtomAt c in cells)
+            {
+                if (S.Atoms.ContainsKey(c.P) && S.Atoms[c.P] != c.Kind) return "这一格已经有东西了。";
+                if (E.SlotOf(c.P, lv.Part) == Slot.None) return "只能摆在本关的空地上。";
+                if (c.Kind == "矶" && E.SlotOf(c.P, lv.Part) != Slot.Shore) return "石矶只能压在岸边的水上。";
+            }
+            return "这里放不下。";
+        }
+
+        // ------------------------------------------------------------------
+        // 长按：叉号和旋转
+        // ------------------------------------------------------------------
+
+        void ShowAction(Pos cell)
+        {
+            List<Group> gs = chk.Groups.Where(g => g.Cells.Contains(cell)).OrderByDescending(g => g.Cells.Count).ToList();
+            if (gs.Count == 0) return;
+            actionCells = gs[0].Cells.ToList();
+            actionCombo = gs[0].Combo;
+            DrawAction();
+            btnRemove.gameObject.SetActive(true);
+            btnRotate.gameObject.SetActive(actionCombo != null);
+        }
+
+        void DrawAction()
+        {
+            UIKit.ClearChildren(actionLayer);
+            if (actionCells == null) return;
+            foreach (Pos p in actionCells)
+                UIKit.Box(actionLayer, "a", p.C * CS + 4, p.R * CS + 4, CS - 10, CS - 10, UIKit.C(0xFFD060, 0.45f));
+        }
+
+        void HideAction()
+        {
+            actionCells = null;
+            actionCombo = null;
+            if (actionLayer != null) UIKit.ClearChildren(actionLayer);
+            if (btnRemove != null) btnRemove.gameObject.SetActive(false);
+            if (btnRotate != null) btnRotate.gameObject.SetActive(false);
+        }
+
+        void OnRemoveAction()
+        {
+            if (actionCells == null) return;
+            S.Remove(actionCells);
+            HideAction();
+            List<GameEvent> ev = S.Progress();
+            app.SaveNow();
+            AfterChange(ev);
+        }
+
+        void OnRotateAction()
+        {
+            if (actionCells == null) return;
+            var old = actionCells.Select(p => new AtomAt(p, S.Atoms[p])).ToList();
+            int r0 = old.Min(a => a.P.R), c0 = old.Min(a => a.P.C);
+            var rot = old.Select(a => new[] { a.P.C - c0, -(a.P.R - r0) }).ToList();   // 顺时针转 90°
+            int mr = rot.Min(x => x[0]), mc = rot.Min(x => x[1]);
+            var moved = new List<AtomAt>();
+            for (int i = 0; i < old.Count; i++) moved.Add(new AtomAt(new Pos(r0 + rot[i][0] - mr, c0 + rot[i][1] - mc), old[i].Kind));
+            S.Remove(old.Select(a => a.P));
+            if (S.Drop(moved, viewLevel)) actionCells = moved.Select(a => a.P).ToList();
+            else { S.Drop(old, viewLevel); app.Toast("这里转不动。", true); }
+            List<GameEvent> ev = S.Progress();
+            app.SaveNow();
+            AfterChange(ev);
+            if (actionCells != null) DrawAction();
+        }
+
+        // ==================================================================
+        // 每帧
+        // ==================================================================
+
+        public void Tick()
+        {
+            float k = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
+            if ((scale - tScale) != 0f || offset != tOffset)
+            {
+                scale = Mathf.Lerp(scale, tScale, k);
+                offset = Vector2.Lerp(offset, tOffset, k);
+                if (Mathf.Abs(scale - tScale) < 0.0005f && (offset - tOffset).sqrMagnitude < 0.01f) { scale = tScale; offset = tOffset; }
+                Apply();
+            }
+            foreach (NpcView v in npcs.Values)
+            {
+                v.Pos = Vector2.Lerp(v.Pos, v.Target, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
+                v.Rt.anchoredPosition = new Vector2(v.Pos.x, -v.Pos.y);
+            }
+
+            if (Input.GetKeyDown(KeyCode.R)) RotateHeld();
+
+            if (pressing && !dragged && !longHandled && heldKind == null && heldCombo == null && Time.unscaledTime - pressT >= 0.45f)
+            {
+                longHandled = true;
+                Pos cell;
+                if (!drawerOpen && CellAt(pressPos, out cell) && S.Atoms.ContainsKey(cell) && InViewPart(cell)) ShowAction(cell);
+            }
+
+            UpdatePreview();
+            UpdateActionButtons();
+            RepositionBubble();
+        }
+
+        void ClearPreview()
+        {
+            if (previewLayer != null) UIKit.ClearChildren(previewLayer);
+            hasLastPreview = false;
+        }
+
+        void UpdatePreview()
+        {
+            bool held = heldKind != null || heldCombo != null;
+            Pos cell;
+            if (!held || drawerOpen || actionCells != null || !RectTransformUtility.RectangleContainsScreenPoint(viewport, Input.mousePosition, null)
+                || !CellAt(Input.mousePosition, out cell))
+            {
+                if (hasLastPreview) ClearPreview();
+                return;
+            }
+            if (hasLastPreview && cell == lastPreviewCell && heldRot == lastPreviewRot) return;
+            hasLastPreview = true;
+            lastPreviewCell = cell;
+            lastPreviewRot = heldRot;
+            UIKit.ClearChildren(previewLayer);
+            List<AtomAt> cells = heldKind != null
+                ? new List<AtomAt> { new AtomAt(cell, heldKind) }
+                : S.HeldCells(heldCombo, heldRot, false, cell);
+            bool ok = S.CanDrop(cells, viewLevel);
+            Color col = ok ? UIKit.C(0x43A047, 0.6f) : UIKit.C(0xE53935, 0.6f);
+            foreach (AtomAt a in cells)
+            {
+                Image p = UIKit.Box(previewLayer, "p", a.P.C * CS + 4, a.P.R * CS + 4, CS - 10, CS - 10, col);
+                UIKit.Label(p.transform, "t", a.Kind, 0, 0, CS - 10, CS - 10, 44, Color.white, TextAnchor.MiddleCenter, false);
+            }
+        }
+
+        void UpdateActionButtons()
+        {
+            if (actionCells == null) return;
+            int minR = actionCells.Min(p => p.R), minC = actionCells.Min(p => p.C), maxC = actionCells.Max(p => p.C);
+            Vector2 tl = ContentToRoot(minC * CS, minR * CS);
+            Vector2 tr = ContentToRoot((maxC + 1) * CS, minR * CS);
+            UIKit.SetRect((RectTransform)btnRemove.transform, tl.x - 22, tl.y - 22, 44, 44);
+            UIKit.SetRect((RectTransform)btnRotate.transform, tr.x - 22, tr.y - 22, 44, 44);
+        }
+
+        // ==================================================================
+        // 摆放之后：提示、动画、反馈
+        // ==================================================================
+
+        void AfterChange(List<GameEvent> events)
+        {
+            Refresh();
+            HandleEvents(events);
+        }
+
+        string SegName(Level lv, int seg)
+        {
+            Segment s = lv.Segs[seg];
+            int n = lv.SegsOf(s.Who).IndexOf(seg);
+            return s.Who + " 第" + (n >= 0 && n < CnNum.Length ? CnNum[n] : (n + 1).ToString()) + "段";
+        }
+
+        void HandleEvents(List<GameEvent> events)
+        {
+            foreach (GameEvent e in events)
+            {
+                Level lv = Lv(e.Level);
+                bool here = e.Level == viewLevel;
+                switch (e.Type)
+                {
+                    case GameEventType.SegVerified:
+                        if (!here) break;
+                        app.Toast("证词成立：" + SegName(lv, e.Seg));
+                        PulseNpc(e.Who, UIKit.C(0x43A047));
+                        FlashCells(chk.Segs[e.Seg].Cells, UIKit.C(0x43A047, 0.55f));
+                        break;
+                    case GameEventType.SegBroken:
+                        if (!here) break;
+                        app.Toast("回调：" + SegName(lv, e.Seg) + " 之前成立，现在又对不上了。", true);
+                        PulseNpc(e.Who, UIKit.Red);
+                        break;
+                    case GameEventType.PersonAdvanced:
+                        if (!here) break;
+                        app.Toast(e.Who + " 走到下一处，想起了下一段证词。");
+                        if (selWho == e.Who) { selSeg = e.Seg; BuildBubble(); RefreshRoutes(); RefreshHighlights(); }
+                        break;
+                    case GameEventType.ComboDiscovered:
+                        app.Toast("发现一处新组合：" + ComboLibrary.ById[e.Combo].Name + "。物件库里已经可以整块拿出。");
+                        foreach (Group g in chk.Groups.Where(g => g.Combo == e.Combo)) FlashCells(g.Cells, UIKit.C(0xFFC107, 0.6f));
+                        break;
+                    case GameEventType.LevelLit:
+                        app.Toast("景象重合：" + lv.Name + " 点亮了。");
+                        app.StartCoroutine(DelayedStory(e.Level));
+                        break;
+                    case GameEventType.LevelDimmed:
+                        app.Toast("第 " + (e.Level + 1) + " 关 · " + lv.Name + " 变暗了：那里的证词不再全部成立。", true);
+                        break;
+                    case GameEventType.LevelRelit:
+                        app.Toast("第 " + (e.Level + 1) + " 关 · " + lv.Name + " 重新点亮。");
+                        break;
+                }
+            }
+        }
+
+        IEnumerator DelayedStory(int li)
+        {
+            yield return new WaitForSeconds(0.8f);
+            if (app.Current != ScreenId.Map || S.StoryDone.Contains(li) || !S.IsLit(Lv(li))) yield break;
+            ClearHeld();
+            CloseBubble();
+            HideAction();
+            CloseDrawer();
+            BeginStory(li);
+        }
+
+        void BeginStory(int li)
+        {
+            Action finish = () =>
+            {
+                StoryResult res = S.FinishStory(li);
+                app.SaveNow();
+                RewardPopup.Show(app, li, res, () => app.AfterReward(res));
+            };
+            if (app.Cfg.SkipStory) finish();
+            else StoryOverlay.Show(app, li, finish);
+        }
+
+        void PulseNpc(string who, Color c)
+        {
+            NpcView v;
+            if (npcs.TryGetValue(who, out v)) app.StartCoroutine(PulseRoutine(v, c));
+        }
+
+        IEnumerator PulseRoutine(NpcView v, Color c)
+        {
+            float t = 0f;
+            while (t < 0.6f && v.Rt != null)
+            {
+                t += Time.unscaledDeltaTime;
+                float u = t / 0.6f;
+                float s = 1f + 0.5f * Mathf.Sin(u * Mathf.PI);
+                v.Rt.localScale = new Vector3(s, s, 1f);
+                v.Img.color = Color.Lerp(c, v.Base, u);
+                yield return null;
+            }
+            if (v.Rt != null) { v.Rt.localScale = Vector3.one; v.Img.color = v.Base; }
+        }
+
+        void FlashCells(IEnumerable<Pos> cells, Color c)
+        {
+            var list = new List<Image>();
+            foreach (Pos p in cells.Take(40))
+                list.Add(UIKit.Box(fxLayer, "fx", p.C * CS + 2, p.R * CS + 2, CS - 6, CS - 6, c));
+            app.StartCoroutine(FadeRoutine(list, 1.1f));
+        }
+
+        IEnumerator FadeRoutine(List<Image> imgs, float secs)
+        {
+            float t = 0f;
+            var start = imgs.Select(i => i.color.a).ToList();
+            while (t < secs)
+            {
+                t += Time.unscaledDeltaTime;
+                for (int i = 0; i < imgs.Count; i++)
+                    if (imgs[i] != null) { Color c = imgs[i].color; c.a = start[i] * (1f - t / secs); imgs[i].color = c; }
+                yield return null;
+            }
+            foreach (Image i in imgs) if (i != null) Destroy(i.gameObject);
+        }
+
+        static void Destroy(UnityEngine.Object o) { UnityEngine.Object.Destroy(o); }
+
+        // ==================================================================
+        // 顶栏按钮
+        // ==================================================================
+
+        void OnBack()
+        {
+            app.SaveNow();
+            app.Go(ScreenId.Home);
+        }
+
+        void OnReset()
+        {
+            S.ResetLevel(viewLevel);
+            ClearHeld();
+            HideAction();
+            List<GameEvent> ev = S.Progress();
+            app.SaveNow();
+            Refresh();
+            app.Toast("已重置本关的摆放。");
+            HandleEvents(ev.Where(x => x.Type == GameEventType.LevelDimmed).ToList());
+        }
+
+        // ==================================================================
+        // 人物与证词气泡
+        // ==================================================================
+
+        void SelectPerson(string who)
+        {
+            Level lv = Lv(viewLevel);
+            List<int> idx = lv.SegsOf(who);
+            SelectSeg(who, idx[Math.Max(1, S.ShownOf(lv, who)) - 1]);
+        }
+
+        void SelectSeg(string who, int seg)
+        {
+            ClearHeld();
+            HideAction();
+            selWho = who;
+            selSeg = seg;
+            BuildBubble();
+            RefreshRoutes();
+            RefreshHighlights();
+        }
+
+        void CloseBubble()
+        {
+            if (bubble != null) Destroy(bubble);
+            bubble = null;
+            bool had = selSeg >= 0;
+            selWho = null;
+            selSeg = -1;
+            if (had && chk != null) { RefreshRoutes(); RefreshHighlights(); }
+        }
+
+        void BuildBubble()
+        {
+            if (bubble != null) Destroy(bubble);
+            bubble = null;
+            if (selSeg < 0 || chk == null) return;
+            Level lv = Lv(viewLevel);
+            if (selSeg >= lv.Segs.Count) return;
+            Segment seg = lv.Segs[selSeg];
+            SegResult res = chk.Segs[selSeg];
+            List<int> idx = lv.SegsOf(seg.Who);
+            int shown = S.ShownOf(lv, seg.Who);
+            int pos = idx.IndexOf(selSeg);
+
+            RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, BH);
+            var bg = b.gameObject.AddComponent<Image>();
+            bg.color = UIKit.Dark;
+            bg.raycastTarget = true;
+            bubble = b.gameObject;
+
+            // 小尾巴：指向人物。人物在左边时在气泡左侧，空间不够时气泡翻到人物左边，尾巴在右侧
+            Image tail = UIKit.Box(b, "Tail", 0, 0, 26, 26, UIKit.Dark);
+            bubbleTail = tail.rectTransform;
+            bubbleTail.pivot = new Vector2(0.5f, 0.5f);
+            bubbleTail.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            UIKit.Label(b, "Text_Body", seg.See, 24, 20, 400, 120, 23, Color.white);
+            UIKit.Btn(b, "Btn_Close", "✕", 430, 8, 32, 32, UIKit.C(0xE0E0E0), CloseBubble, 20);
+
+            // 术语和组合名：点开看说明
+            float cx = 24;
+            var usedTerms = new HashSet<string>();
+            int chips = 0;
+            foreach (TermWord tw in NotesData.TermWords)
+            {
+                if (chips >= 4 || !seg.See.Contains(tw.Word) || !usedTerms.Add(tw.TermId)) continue;
+                string tid = tw.TermId;
+                float w = 26 + 22 * tw.Word.Length;
+                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, 148, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 20, UIKit.Red);
+                cx += w + 8; chips++;
+            }
+            foreach (ComboDef def in ComboLibrary.All)
+            {
+                if (chips >= 4 || !seg.See.Contains(def.Name)) continue;
+                string cid = def.Id;
+                float w = 26 + 22 * def.Name.Length;
+                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, 148, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 20, UIKit.Red);
+                cx += w + 8; chips++;
+            }
+
+            // 证词进度：只说对上几项，不说在哪一格
+            string prog;
+            if (res.Result == EvalResult.Ok) prog = "全部对上了";
+            else if (seg.Type == SegType.Line) prog = "沿视线看到的，和证词对不上";
+            else prog = "已对上 " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count + " 项";
+            UIKit.Label(b, "Text_Progress", prog, 24, 196, 420, 30, 20, res.Result == EvalResult.Ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080));
+
+            UIKit.Box(b, "Tag_Seg", 24, 238, 96, 36, UIKit.Light);
+            UIKit.Label(b, "Text_Seg", "证词" + (pos >= 0 && pos < CnNum.Length ? CnNum[pos] : (pos + 1).ToString()), 24, 238, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            bool ok = res.Result == EvalResult.Ok;
+            UIKit.Box(b, "Tag_Verified", 130, 238, 120, 36, ok ? UIKit.C(0x6DBF6D) : UIKit.C(0xBDBDBD));
+            UIKit.Label(b, "Text_Verified", ok ? "已验证" : "未成立", 130, 238, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+
+            Button prev = UIKit.Btn(b, "Btn_Prev", "◀", 368, 238, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos - 1]), 18);
+            Button next = UIKit.Btn(b, "Btn_Next", "▶", 418, 238, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos + 1]), 18);
+            prev.interactable = pos > 0;
+            next.interactable = pos < shown - 1;
+            RepositionBubble();
+        }
+
+        void RepositionBubble()
+        {
+            if (bubble == null || selWho == null) return;
+            NpcView v;
+            if (!npcs.TryGetValue(selWho, out v)) return;
+            Vector2 sp = ContentToRoot(v.Pos.x, v.Pos.y);
+            bool onRight = sp.x + 50f + BW <= VX + VW - 10f;      // 右边放得下就放右边，否则翻到左边
+            float x = Mathf.Clamp(onRight ? sp.x + 50f : sp.x - 50f - BW, VX + 10f, VX + VW - BW - 10f);
+            float y = Mathf.Clamp(sp.y - BH / 2f, VY + 10f, VY + VH - BH - 10f);
+            UIKit.SetRect((RectTransform)bubble.transform, x, y, BW, BH);
+            if (bubbleTail != null)
+            {
+                float ty = Mathf.Clamp(sp.y - y, 36f, BH - 36f);   // 尾巴的高度跟着人物，限制在气泡边框内
+                bubbleTail.anchoredPosition = new Vector2(onRight ? 0f : BW, -ty);
+            }
+        }
+
+        // ==================================================================
+        // 证词清单抽屉
+        // ==================================================================
+
+        void ToggleDrawer()
+        {
+            if (drawerOpen) CloseDrawer(); else OpenDrawer();
+        }
+
+        void OpenDrawer()
+        {
+            drawerOpen = true;
+            drawer.SetActive(true);
+            drawer.transform.SetAsLastSibling();
+            RefreshDrawer();
+        }
+
+        void CloseDrawer()
+        {
+            drawerOpen = false;
+            if (drawer != null) drawer.SetActive(false);
+        }
+
+        void RefreshDrawer()
+        {
+            UIKit.ClearChildren(drawerContent);
+            Level lv = Lv(viewLevel);
+            bool[] shown = S.ShownMask(lv);
+            int row = 0;
+            for (int i = 0; i < lv.Segs.Count; i++)
+            {
+                if (!shown[i]) continue;
+                int seg = i;
+                SegResult res = chk.Segs[i];
+                Segment s = lv.Segs[i];
+                Button b = UIKit.Btn(drawerContent, "Item_Testimony_" + (row + 1), null, 39, row * 126 + 17, 384, 98, UIKit.Light, () => SelectSeg(s.Who, seg));
+                Image box = UIKit.Box(b.transform, "Chk", 14, 32, 34, 34, UIKit.C(0xFFFFFF));
+                UIKit.Label(box.transform, "v", res.Result == EvalResult.Ok ? "✓" : "", 0, 0, 34, 34, 28, UIKit.C(0x2E7D32), TextAnchor.MiddleCenter, false);
+                string prog = res.Result == EvalResult.Ok || s.Type == SegType.Line ? "" : "  " + res.Entries.Count(x => x.Ok) + "/" + res.Entries.Count;
+                UIKit.Label(b.transform, "Viewer", "视角：" + s.Who + prog, 62, 6, 310, 26, 20, UIKit.Dark);
+                string txt = s.See.Length > 40 ? s.See.Substring(0, 40) + "…" : s.See;
+                UIKit.Label(b.transform, "Text", txt, 62, 34, 314, 60, 18, UIKit.C(0x404040));
+                row++;
+            }
+            UIKit.SetContentHeight(drawerContent, Mathf.Max(1020f, row * 126f + 30f));
+        }
+    }
+}
