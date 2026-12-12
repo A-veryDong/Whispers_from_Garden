@@ -288,6 +288,7 @@ namespace Wuyuan.Game
         {
             if (Input.GetKeyDown(KeyCode.Escape)) CloseTopPopup();
             if (Current == ScreenId.Map && Map != null) Map.Tick();
+            if (Current == ScreenId.LevelSelect && LevelSelect != null) LevelSelect.Tick();
         }
 
         // ------------------------------------------------------------------
