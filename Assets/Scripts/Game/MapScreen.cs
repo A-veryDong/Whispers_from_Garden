@@ -293,13 +293,13 @@ namespace Wuyuan.Game
 
         static Vector3 LoadBaseAdj(string key)
         {
-            string k = "wuyuan_base_" + key;
+            string k = "wuyuan_base2_" + key;   // 换了底图基准，旧的 wuyuan_base_ 校准值作废
             return new Vector3(PlayerPrefs.GetFloat(k + "_dx", 0f), PlayerPrefs.GetFloat(k + "_dy", 0f), PlayerPrefs.GetFloat(k + "_sc", 1f));
         }
 
         void SaveBaseAdj(string key, Vector3 a)
         {
-            string k = "wuyuan_base_" + key;
+            string k = "wuyuan_base2_" + key;
             PlayerPrefs.SetFloat(k + "_dx", a.x);
             PlayerPrefs.SetFloat(k + "_dy", a.y);
             PlayerPrefs.SetFloat(k + "_sc", a.z);
@@ -310,7 +310,20 @@ namespace Wuyuan.Game
         {
             PartDef p = M.Parts[part];
             Vector3 a = baseAdj[part];
-            UIKit.SetRect(baseImgs[part].rectTransform, p.OriginC * CS + a.x, p.OriginR * CS + a.y, p.W * CS * a.z, p.H * CS * a.z);
+            Rect f = BaseRect(p);
+            UIKit.SetRect(baseImgs[part].rectTransform, f.x + a.x, f.y + a.y, f.width * a.z, f.height * a.z);
+        }
+
+        /// <summary>
+        /// 底图在内容坐标里的位置和大小。底图是 1262×844，里面的暗格点量出来：
+        /// 12×8 格的左上角在图上 (68.8, 16.9)，格宽 97.3、格高 96.65（像素）。
+        /// 换成每格 100 的内容坐标后，整张图就是 1297×873.3，左上角在 (-70.7, -17.5)。
+        /// 其他 part 没有量过，先让整张图铺满它自己的格子。
+        /// </summary>
+        static Rect BaseRect(PartDef p)
+        {
+            if (p.Key == "P1") return new Rect(p.OriginC * CS - 70.7f, p.OriginR * CS - 17.5f, 1297f, 873.3f);
+            return new Rect(p.OriginC * CS, p.OriginR * CS, p.W * CS, p.H * CS);
         }
 
         void BuildGrid()
@@ -498,9 +511,9 @@ namespace Wuyuan.Game
             content.anchoredPosition = offset;
         }
 
-        void FitRect(float x0, float y0, float w, float h, bool instant)
+        void FitRect(float x0, float y0, float w, float h, bool instant, float fill = 0.92f)
         {
-            float s = Mathf.Min(VW * 0.92f / w, VH * 0.92f / h);
+            float s = Mathf.Min(VW * fill / w, VH * fill / h);
             tScale = s;
             tOffset = new Vector2((VW - w * s) / 2f - x0 * s, y0 * s - (VH - h * s) / 2f);
             if (instant) { scale = tScale; offset = tOffset; Apply(); }
@@ -509,6 +522,7 @@ namespace Wuyuan.Game
         void FitPart(int levelIndex, bool instant)
         {
             PartDef p = M.Parts[Lv(levelIndex).Part];
+            if (p.Key == "P1") { Rect f = BaseRect(p); FitRect(f.x, f.y, f.width, f.height, instant, 1f); return; }   // 底图正好是地图区大小，整张铺满
             FitRect(p.OriginC * CS, p.OriginR * CS, p.W * CS, p.H * CS, instant);
         }
 
