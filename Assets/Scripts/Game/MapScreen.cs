@@ -146,6 +146,8 @@ namespace Wuyuan.Game
         // 底图：Resources/Maps/map_base_p1.png … p5.png，有的话盖住色块，格子仍然只负责逻辑
         RectTransform baseLayer;
         RectTransform gridLayer;
+        /// <summary>当前气泡的实际高度（随证词和所想的文字长度变）。</summary>
+        float bubbleH_ = 290f;
         /// <summary>每个有底图的 part：底图图片，和校准值（x、y 平移，z 缩放）。</summary>
         readonly Dictionary<int, Image> baseImgs = new Dictionary<int, Image>();
         readonly Dictionary<int, Vector3> baseAdj = new Dictionary<int, Vector3>();
@@ -1308,11 +1310,26 @@ namespace Wuyuan.Game
             int shown = S.ShownOf(lv, seg.Who);
             int pos = idx.IndexOf(selSeg);
 
-            RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, BH);
+            /* 气泡高度随文字长度变：正文每行约 17 个字（宽 400、字号 23），所想（成立后才出现）每行约 20 个字（字号 21） */
+            const int BodyCharsPerLine = 17, ThinkCharsPerLine = 20;
+            bool okNow = res.Result == EvalResult.Ok;
+            string think = okNow && !string.IsNullOrEmpty(seg.Think) ? seg.Think : null;
+            int bodyLines = Mathf.Max(3, Mathf.CeilToInt(seg.See.Length / (float)BodyCharsPerLine));
+            int thinkLines = think != null ? Mathf.CeilToInt(think.Length / (float)ThinkCharsPerLine) : 0;
+            float bodyH = bodyLines * 30f;                       // 字号 23，行距 1.1，约 30 像素一行
+            float thinkH = thinkLines * 28f;
+            float yChips = 20f + bodyH + 8f;                     // 术语按钮
+            float yThink = yChips + 42f;                         // 所想
+            float yProg = yThink + (thinkLines > 0 ? thinkH + 10f : 0f);   // 证词进度
+            float yTags = yProg + 40f;                           // 标签和翻页
+            float bubbleH = Mathf.Max(BH, yTags + 36f + 16f);
+
+            RectTransform b = UIKit.Rect(root, "Bubble", 0, 0, BW, bubbleH);
             var bg = b.gameObject.AddComponent<Image>();
             bg.color = UIKit.Dark;
             bg.raycastTarget = true;
             bubble = b.gameObject;
+            bubbleH_ = bubbleH;
 
             // 小尾巴：指向人物。人物在左边时在气泡左侧，空间不够时气泡翻到人物左边，尾巴在右侧
             Image tail = UIKit.Box(b, "Tail", 0, 0, 26, 26, UIKit.Dark);
@@ -1320,7 +1337,9 @@ namespace Wuyuan.Game
             bubbleTail.pivot = new Vector2(0.5f, 0.5f);
             bubbleTail.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-            UIKit.Label(b, "Text_Body", seg.See, 24, 20, 400, 120, 23, Color.white);
+            UIKit.Label(b, "Text_Body", seg.See, 24, 20, 400, bodyH, 23, Color.white);
+            if (think != null)
+                UIKit.Label(b, "Text_Think", think, 24, yThink, 410, thinkH, 21, UIKit.C(0xC9B88A));
             UIKit.Btn(b, "Btn_Close", "✕", 430, 8, 32, 32, UIKit.C(0xE0E0E0), CloseBubble, 20);
 
             // 术语和组合名：点开看说明
@@ -1332,7 +1351,7 @@ namespace Wuyuan.Game
                 if (chips >= 4 || !seg.See.Contains(tw.Word) || !usedTerms.Add(tw.TermId)) continue;
                 string tid = tw.TermId;
                 float w = 26 + 22 * tw.Word.Length;
-                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, 148, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 20, UIKit.Red);
+                UIKit.Btn(b, "Chip_" + tid, tw.Word, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowTerm(app, tid), 20, UIKit.Red);
                 cx += w + 8; chips++;
             }
             foreach (ComboDef def in ComboLibrary.All)
@@ -1340,7 +1359,7 @@ namespace Wuyuan.Game
                 if (chips >= 4 || !seg.See.Contains(def.Name)) continue;
                 string cid = def.Id;
                 float w = 26 + 22 * def.Name.Length;
-                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, 148, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 20, UIKit.Red);
+                UIKit.Btn(b, "Chip_" + cid, def.Name, cx, yChips, w, 34, UIKit.C(0xE8E8E8), () => TermPopup.ShowCombo(app, cid), 20, UIKit.Red);
                 cx += w + 8; chips++;
             }
 
@@ -1349,16 +1368,16 @@ namespace Wuyuan.Game
             if (res.Result == EvalResult.Ok) prog = "全部对上了";
             else if (seg.Type == SegType.Line) prog = "沿视线看到的，和证词对不上";
             else prog = "已对上 " + res.Entries.Count(x => x.Ok) + " / " + res.Entries.Count + " 项";
-            UIKit.Label(b, "Text_Progress", prog, 24, 196, 420, 30, 20, res.Result == EvalResult.Ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080));
+            UIKit.Label(b, "Text_Progress", prog, 24, yProg, 420, 30, 20, res.Result == EvalResult.Ok ? UIKit.C(0x9BE29B) : UIKit.C(0xF0C080));
 
-            UIKit.Box(b, "Tag_Seg", 24, 238, 96, 36, UIKit.Light);
-            UIKit.Label(b, "Text_Seg", "证词" + (pos >= 0 && pos < CnNum.Length ? CnNum[pos] : (pos + 1).ToString()), 24, 238, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            UIKit.Box(b, "Tag_Seg", 24, yTags, 96, 36, UIKit.Light);
+            UIKit.Label(b, "Text_Seg", "证词" + (pos >= 0 && pos < CnNum.Length ? CnNum[pos] : (pos + 1).ToString()), 24, yTags, 96, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
             bool ok = res.Result == EvalResult.Ok;
-            UIKit.Box(b, "Tag_Verified", 130, 238, 120, 36, ok ? UIKit.C(0x6DBF6D) : UIKit.C(0xBDBDBD));
-            UIKit.Label(b, "Text_Verified", ok ? "已验证" : "未成立", 130, 238, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
+            UIKit.Box(b, "Tag_Verified", 130, yTags, 120, 36, ok ? UIKit.C(0x6DBF6D) : UIKit.C(0xBDBDBD));
+            UIKit.Label(b, "Text_Verified", ok ? "已验证" : "未成立", 130, yTags, 120, 36, 20, UIKit.Dark, TextAnchor.MiddleCenter, false);
 
-            Button prev = UIKit.Btn(b, "Btn_Prev", "◀", 368, 238, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos - 1]), 18);
-            Button next = UIKit.Btn(b, "Btn_Next", "▶", 418, 238, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos + 1]), 18);
+            Button prev = UIKit.Btn(b, "Btn_Prev", "◀", 368, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos - 1]), 18);
+            Button next = UIKit.Btn(b, "Btn_Next", "▶", 418, yTags, 40, 36, UIKit.Light, () => SelectSeg(seg.Who, idx[pos + 1]), 18);
             prev.interactable = pos > 0;
             next.interactable = pos < shown - 1;
             RepositionBubble();
@@ -1372,11 +1391,11 @@ namespace Wuyuan.Game
             Vector2 sp = ContentToRoot(v.Pos.x, v.Pos.y);
             bool onRight = sp.x + 50f + BW <= VX + VW - 10f;      // 右边放得下就放右边，否则翻到左边
             float x = Mathf.Clamp(onRight ? sp.x + 50f : sp.x - 50f - BW, VX + 10f, VX + VW - BW - 10f);
-            float y = Mathf.Clamp(sp.y - BH / 2f, VY + 10f, VY + VH - BH - 10f);
-            UIKit.SetRect((RectTransform)bubble.transform, x, y, BW, BH);
+            float y = Mathf.Clamp(sp.y - bubbleH_ / 2f, VY + 10f, VY + VH - bubbleH_ - 10f);
+            UIKit.SetRect((RectTransform)bubble.transform, x, y, BW, bubbleH_);
             if (bubbleTail != null)
             {
-                float ty = Mathf.Clamp(sp.y - y, 36f, BH - 36f);   // 尾巴的高度跟着人物，限制在气泡边框内
+                float ty = Mathf.Clamp(sp.y - y, 36f, bubbleH_ - 36f);   // 尾巴的高度跟着人物，限制在气泡边框内
                 bubbleTail.anchoredPosition = new Vector2(onRight ? 0f : BW, -ty);
             }
         }
