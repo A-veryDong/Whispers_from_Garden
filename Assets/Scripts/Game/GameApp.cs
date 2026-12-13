@@ -207,6 +207,9 @@ namespace Wuyuan.Game
         {
             SaveStore.Clear();
             Session.Reset();
+            TipStore.Reset();   // 重新开始：新手引导也从头来，并且重新打开 Tips 开关
+            Cfg.Tips = true;
+            Cfg.Save();
             Go(ScreenId.Anim);
         }
 

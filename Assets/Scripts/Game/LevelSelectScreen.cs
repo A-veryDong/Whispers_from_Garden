@@ -54,15 +54,23 @@ namespace Wuyuan.Game
             this.app = app;
 
             Sprite bg = UIKit.LoadSprite(Res + "level_bg");
-            Image bgImg = UIKit.Box(root, "Img_Background", 0, 0, 1920, 1080, bg != null ? Color.white : UIKit.Bg, true);
+            // 新底图是 1678×937，Figma 里放成 1934×1080（比画面宽 14，右边多出来的被画面裁掉）
+            Image bgImg = UIKit.Box(root, "Img_Background", 0, 0, 1934, 1080, bg != null ? Color.white : UIKit.Bg, true);
             if (bg != null) bgImg.sprite = bg;
 
             BuildWindows(root);
             BuildMarkers(root);
             BuildToolbar(root);
 
-            // 回首页：美术稿里没有这个按钮的位置，先放右上角做草稿
-            UIKit.Btn(root, "Btn_Home", "Home", 1780, 34, 110, 52, UIKit.C(0x000000, 0.45f), () => app.Go(ScreenId.Home), 24, Color.white);
+            // 返回首页：用美术给的 Return 按钮图（155×92，字在图里）。Figma 的关卡页里没有这个按钮的位置，先放右上角
+            Sprite ret = UIKit.LoadSprite(Res + "return");
+            if (ret != null)
+            {
+                Image retImg = UIKit.Box(root, "Btn_Return", 1745, 24, 155f * 0.9f, 92f * 0.9f, Color.white, true);
+                retImg.sprite = ret;
+                UIKit.MakeButton(retImg).onClick.AddListener(() => app.Go(ScreenId.Home));
+            }
+            else UIKit.Btn(root, "Btn_Return", "Return", 1780, 34, 110, 52, UIKit.C(0x000000, 0.45f), () => app.Go(ScreenId.Home), 24, Color.white);
 
             BuildHitDebug(root);
         }
