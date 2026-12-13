@@ -26,6 +26,11 @@ namespace Wuyuan.EditorTools
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
+            // 内存：默认初始内存偏小，启动时要载入大字体和一批贴图，容易 "memory access out of bounds"
+            PlayerSettings.WebGL.initialMemorySize = 512;
+            PlayerSettings.WebGL.maximumMemorySize = 2048;
+            PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
+            PlayerSettings.WebGL.threadsSupport = false;
             PlayerSettings.defaultWebScreenWidth = 1920;
             PlayerSettings.defaultWebScreenHeight = 1080;
             PlayerSettings.runInBackground = false;
