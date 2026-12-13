@@ -400,7 +400,7 @@ namespace Wuyuan.Game
         void BuildBars()
         {
             // ---- 左上：设置菜单 Panel_SettingsMenu (32,39) 420×86 ----
-            RectTransform menu = UIKit.Rect(root, "Panel_SettingsMenu", 32, 39, 420, 86);
+            RectTransform menu = UIKit.Rect(root, "Panel_SettingsMenu", 206, 38, 420, 86);   // Figma：左边让给 Return 按钮，菜单移到 (206,38)
             Image menuArt = UIKit.Box(menu, "Img_Menu", 0, 0, 420, 86, Color.white);
             Sprite menuSp = UIKit.LoadSprite("UI/Map/menu_top_left");
             if (menuSp != null) menuArt.sprite = menuSp; else menuArt.color = UIKit.C(0xFFFFFF, 0.15f);
@@ -417,8 +417,15 @@ namespace Wuyuan.Game
                 HitZone(menu, "Btn_" + mNames[i], mCx[i] - 40f, 0f, 80f, 86f, mAct[i]);
             }
 
-            // 临时的返回选关按钮（设计稿里没有，等美术/策划定了再换）
-            UIKit.Btn(root, "Btn_Back", "←", 32, 135, 45, 45, UIKit.C(0xAAAAAA), OnBack, 32);
+            // 左上角 Return 按钮（Figma：(45,24) 155×92），回到关卡页
+            Sprite retSp = UIKit.LoadSprite("UI/LevelSelect/return");
+            if (retSp != null)
+            {
+                Image retImg = UIKit.Box(root, "Btn_Return", 45, 24, 155, 92, Color.white, true);
+                retImg.sprite = retSp;
+                UIKit.MakeButton(retImg).onClick.AddListener(OnBack);
+            }
+            else UIKit.Btn(root, "Btn_Return", "Return", 60, 40, 130, 56, UIKit.C(0x3A3558), OnBack, 24, Color.white);
 
             // ---- 右上：关卡导航 Panel_LevelNavigation (1302,32) 557×93 ----
             RectTransform nav = UIKit.Rect(root, "Panel_LevelNavigation", 1302, 32, 557, 93);
