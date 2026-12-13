@@ -1,0 +1,90 @@
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace Wuyuan.EditorTools
+{
+    /// <summary>
+    /// 网页版（WebGL）打包。菜单：Wuyuan → Build WebGL（一键按下面的设置打包并压成 zip，可直接传 itch.io），
+    /// 或 Wuyuan → Apply WebGL Settings（只改设置，不打包）。
+    /// 需要先在 Unity Hub 里给这个版本的 Unity 装上 "WebGL Build Support" 模块。
+    /// </summary>
+    public static class WebGLBuild
+    {
+        /// <summary>网页模板在 Assets/WebGLTemplates/Wuyuan。</summary>
+        const string TemplateName = "PROJECT:Wuyuan";
+
+        [MenuItem("Wuyuan/Apply WebGL Settings")]
+        public static void ApplySettings()
+        {
+            // Gzip + 解压回退：不用改服务器响应头，itch.io 和 GitHub Pages 都能直接跑（Brotli 需要服务器配合）
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.template = TemplateName;
+            PlayerSettings.WebGL.dataCaching = true;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.WebGL.nameFilesAsHashes = false;
+            PlayerSettings.defaultWebScreenWidth = 1920;
+            PlayerSettings.defaultWebScreenHeight = 1080;
+            PlayerSettings.runInBackground = false;
+            UnityEngine.Debug.Log("WebGL settings applied: Gzip + decompression fallback, template Wuyuan, 1920x1080.");
+        }
+
+        [MenuItem("Wuyuan/Build WebGL")]
+        public static void Build()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+            {
+                EditorUtility.DisplayDialog("WebGL Build Support is not installed",
+                    "Open Unity Hub → Installs → this Unity version → Add Modules, tick \"WebGL Build Support\", install it, then try again.", "OK");
+                return;
+            }
+
+            string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0)
+                scenes = AssetDatabase.FindAssets("t:Scene").Select(AssetDatabase.GUIDToAssetPath).Where(p => p.StartsWith("Assets/")).Take(1).ToArray();
+            if (scenes.Length == 0)
+            {
+                EditorUtility.DisplayDialog("No scene found", "Add a scene to File → Build Settings first.", "OK");
+                return;
+            }
+
+            string parent = EditorUtility.SaveFolderPanel("Choose a folder for the WebGL build", Directory.GetParent(Application.dataPath).FullName, "");
+            if (string.IsNullOrEmpty(parent)) return;
+            string outDir = Path.Combine(parent, "WuyuanWebGL");
+
+            ApplySettings();
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = outDir,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None,
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            {
+                EditorUtility.DisplayDialog("WebGL build failed", "See the Console for the errors.", "OK");
+                return;
+            }
+
+            // 压成 zip：index.html 在 zip 的最外层，itch.io 要求这样
+            string zip = outDir + ".zip";
+            if (File.Exists(zip)) File.Delete(zip);
+            var psi = new ProcessStartInfo("powershell",
+                "-NoProfile -Command \"Compress-Archive -Path '" + outDir + "\\*' -DestinationPath '" + zip + "' -Force\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            };
+            using (var p = Process.Start(psi)) { if (p != null) p.WaitForExit(); }
+
+            bool zipped = File.Exists(zip);
+            UnityEngine.Debug.Log("WebGL build done: " + outDir + (zipped ? "\nZip for itch.io: " + zip : "\n(zip failed: compress the contents of that folder yourself)"));
+            EditorUtility.RevealInFinder(zipped ? zip : outDir);
+        }
+    }
+}
