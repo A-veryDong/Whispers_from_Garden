@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
@@ -74,15 +74,30 @@ namespace Wuyuan.EditorTools
             // 压成 zip：index.html 在 zip 的最外层，itch.io 要求这样
             string zip = outDir + ".zip";
             if (File.Exists(zip)) File.Delete(zip);
-            var psi = new ProcessStartInfo("powershell",
-                "-NoProfile -Command \"Compress-Archive -Path '" + outDir + "\\*' -DestinationPath '" + zip + "' -Force\"")
+            // 不用 PowerShell 的 Compress-Archive：它会把路径写成反斜杠（Build\xxx），itch.io 解压后找不到 Build/ 下的文件
+            bool zipped = false;
+            try
             {
-                CreateNoWindow = true,
-                UseShellExecute = false,
-            };
-            using (var p = Process.Start(psi)) { if (p != null) p.WaitForExit(); }
+                using (var fs = new FileStream(zip, FileMode.Create, FileAccess.Write))
+                using (var archive = new ZipArchive(fs, ZipArchiveMode.Create))
+                {
+                    string root = outDir.TrimEnd('\\', '/');
+                    foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                    {
+                        string rel = file.Substring(root.Length).TrimStart('\\', '/').Replace('\\', '/');
+                        var entry = archive.CreateEntry(rel, System.IO.Compression.CompressionLevel.Fastest);
+                        using (var es = entry.Open())
+                        using (var src = File.OpenRead(file))
+                            src.CopyTo(es);
+                    }
+                }
+                zipped = File.Exists(zip);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogError("Zip failed: " + e.Message);
+            }
 
-            bool zipped = File.Exists(zip);
             UnityEngine.Debug.Log("WebGL build done: " + outDir + (zipped ? "\nZip for itch.io: " + zip : "\n(zip failed: compress the contents of that folder yourself)"));
             EditorUtility.RevealInFinder(zipped ? zip : outDir);
         }
